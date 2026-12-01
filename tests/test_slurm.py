@@ -12,7 +12,7 @@ def config_set(tmp_path):
     cfg.mkdir()
     (cfg / "histograms.yaml").write_text("{}\n")
     sample = tmp_path / "sample.root"
-    sample.touch()
+    sample.write_text("x")
     (cfg / "samples.yaml").write_text(
         f"one:\n  files: ['{sample}']\n")
     return cfg
@@ -188,7 +188,7 @@ def _many_files(tmp_path, n):
     d = tmp_path / "data"
     d.mkdir()
     for i in range(n):
-        (d / f"nano_{i:05d}.root").touch()
+        (d / f"nano_{i:05d}.root").write_text("x")
     return d
 
 

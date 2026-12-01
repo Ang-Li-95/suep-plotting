@@ -18,7 +18,7 @@ def _write(path, obj):
 def test_directory_is_walked_recursively(tmp_path):
     (tmp_path / "sub").mkdir()
     for p in ("a.root", "sub/b.root", "sub/notes.txt"):
-        (tmp_path / p).touch()
+        (tmp_path / p).write_text("x")
 
     files = _resolve_files([str(tmp_path)])
 
@@ -27,12 +27,26 @@ def test_directory_is_walked_recursively(tmp_path):
 
 def test_explicit_files_and_globs_still_work(tmp_path):
     for p in ("a.root", "b.root"):
-        (tmp_path / p).touch()
+        (tmp_path / p).write_text("x")
 
     assert _resolve_files([str(tmp_path / "a.root")]) == [str(tmp_path / "a.root")]
     assert len(_resolve_files([str(tmp_path / "*.root")])) == 2
     assert _resolve_files(["root://host//store/x/nano_0.root"]) == \
         ["root://host//store/x/nano_0.root"]
+
+
+def test_empty_files_are_skipped_with_a_warning(tmp_path, capsys):
+    (tmp_path / "sub").mkdir()
+    for p in ("a.root", "sub/b.root"):
+        (tmp_path / p).write_text("x")
+    for p in ("empty.root", "sub/empty.root"):
+        (tmp_path / p).touch()
+
+    assert _resolve_files([str(tmp_path)]) == [str(tmp_path / "a.root"),
+                                               str(tmp_path / "sub" / "b.root")]
+    assert "skipping 2 empty (0-byte) file(s)" in capsys.readouterr().out
+    assert _resolve_files([str(tmp_path / "*.root")]) == [str(tmp_path / "a.root")]
+    assert _resolve_files([str(tmp_path / "empty.root")]) == []
 
 
 def test_registry_entry_used_verbatim(tmp_path):
@@ -86,7 +100,7 @@ def _fake_dataset(tmp_path, name, n):
     d = tmp_path / name
     d.mkdir()
     for i in range(n):
-        (d / f"nano_{i}.root").touch()
+        (d / f"nano_{i}.root").write_text("x")
     return d
 
 
@@ -116,7 +130,7 @@ def test_submit_freezes_resolved_file_lists(tmp_path):
 
 def test_submit_file_lists_survive_dataset_growth(tmp_path):
     _, work = _submit(tmp_path, files_per_job=2, n_files=5)
-    (tmp_path / "sig" / "nano_99.root").touch()  # dataset grows after submission
+    (tmp_path / "sig" / "nano_99.root").write_text("x")  # dataset grows after submission
 
     shards = [Path(line.split("\t")[1]).read_text().split()
               for line in (work / "task_list.txt").read_text().splitlines()]

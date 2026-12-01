@@ -61,6 +61,9 @@ def select_samples(sample_defs: dict, wanted: list[str] | None) -> dict:
 
 # ── input files ───────────────────────────────────────────────────
 
+# Empty files listed by name in the warning about skipping them.
+EMPTY_FILES_SHOWN = 5
+
 
 def _split_xrootd_url(url: str) -> tuple[str, str]:
     """``root://host//eos/dir`` -> (``root://host/``, ``/eos/dir``)."""
@@ -69,10 +72,12 @@ def _split_xrootd_url(url: str) -> tuple[str, str]:
     return f"{scheme}://{host}/", "/" + path.lstrip("/")
 
 
-def _xrootd_listdir(fs, path: str, recursive: bool = True) -> list[str]:
+def _xrootd_listdir(fs, path: str, recursive: bool = True,
+                    empty: list | None = None) -> list[str]:
     """List ``*.root`` under a remote directory (server paths).
 
-    Subdirectories are walked too unless *recursive* is false.
+    Subdirectories are walked too unless *recursive* is false.  Empty
+    (0-byte) files are left out, and added to *empty* when it is given.
     """
     from XRootD.client.flags import DirListFlags
 
@@ -85,15 +90,20 @@ def _xrootd_listdir(fs, path: str, recursive: bool = True) -> list[str]:
         child = f"{path.rstrip('/')}/{entry.name}"
         if entry.statinfo is not None and entry.statinfo.flags & 2:  # kXR_isDir
             if recursive:
-                out.extend(_xrootd_listdir(fs, child))
+                out.extend(_xrootd_listdir(fs, child, empty=empty))
         elif entry.name.endswith(".root"):
+            if entry.statinfo is not None and getattr(entry.statinfo, "size", None) == 0:
+                if empty is not None:
+                    empty.append(child)
+                continue
             out.append(child)
     return sorted(out)
 
 
-def _resolve_xrootd(spec: str) -> list[str]:
+def _resolve_xrootd(spec: str, empty: list | None = None) -> list[str]:
     """Expand one xrootd spec: a file passes through, a directory is walked,
-    a trailing wildcard is matched against its parent directory's listing."""
+    a trailing wildcard is matched against its parent directory's listing.
+    Empty files found in a listing are left out (and added to *empty*)."""
     import fnmatch
 
     from XRootD import client
@@ -103,35 +113,59 @@ def _resolve_xrootd(spec: str) -> list[str]:
         return [spec]
 
     fs = client.FileSystem(prefix)
+    found = []
     # Server paths are absolute, so host + path keeps the usual root://host//eos/…
     if "*" in path or "?" in path:
         # Like a local glob: the pattern matches files in that directory only,
         # not same-named files further down.
         parent, _, pattern = path.rpartition("/")
-        return [prefix + f for f in _xrootd_listdir(fs, parent, recursive=False)
-                if fnmatch.fnmatch(f.rpartition("/")[2], pattern)]
-    return [prefix + f for f in _xrootd_listdir(fs, path)]
+        out = [prefix + f for f in _xrootd_listdir(fs, parent, recursive=False, empty=found)
+               if fnmatch.fnmatch(f.rpartition("/")[2], pattern)]
+        found = [f for f in found if fnmatch.fnmatch(f.rpartition("/")[2], pattern)]
+    else:
+        out = [prefix + f for f in _xrootd_listdir(fs, path, empty=found)]
+    if empty is not None:
+        empty.extend(prefix + f for f in found)
+    return out
 
 
 def _resolve_files(file_specs: list[str]) -> list[str]:
     """Expand globs / directories / xrootd URLs -> flat list of file paths.
 
     A spec may be a single file, a glob, or a directory (local or xrootd), in
-    which case it is walked recursively for ``*.root``.
+    which case it is walked recursively for ``*.root``.  Empty (0-byte) files
+    are left out, with a warning: a failed transfer leaves one behind, and it
+    can never be opened.  (A single ``root://`` file is passed through
+    unchecked: telling would cost a server round trip per file.)
     """
     import glob
     import os
 
+    def non_empty(paths):
+        kept = []
+        for path in paths:
+            (empty if os.path.getsize(path) == 0 else kept).append(path)
+        return kept
+
     out = []
     for spec in file_specs:
+        empty = []
         if "://" in spec:
-            out.extend(_resolve_xrootd(spec))
+            out.extend(_resolve_xrootd(spec, empty))
         elif "*" in spec or "?" in spec:
-            out.extend(sorted(glob.glob(spec)))
+            out.extend(non_empty(sorted(glob.glob(spec))))
         elif os.path.isdir(spec):
-            out.extend(sorted(str(p) for p in Path(spec).rglob("*.root")))
+            out.extend(non_empty(sorted(str(p) for p in Path(spec).rglob("*.root"))))
+        elif os.path.isfile(spec):
+            out.extend(non_empty([spec]))
         else:
             out.append(spec)
+        if empty:
+            shown = "\n    ".join(empty[:EMPTY_FILES_SHOWN])
+            more = (f"\n    ... and {len(empty) - EMPTY_FILES_SHOWN} more"
+                    if len(empty) > EMPTY_FILES_SHOWN else "")
+            print(f"  WARNING: skipping {len(empty)} empty (0-byte) file(s) of "
+                  f"{spec}:\n    {shown}{more}")
     return out
 
 

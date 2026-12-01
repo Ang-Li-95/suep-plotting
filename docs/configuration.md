@@ -396,7 +396,10 @@ colour and group of its first bin. Without `--lumi` the bins cannot be added
 and are drawn one by one. The members of a process must share `group` and
 `is_data`. The cutflow tables stay per dataset.
 
-A directory is walked recursively for `*.root` (over xrootd too). `suep-submit`
+A directory is walked recursively for `*.root` (over xrootd too). Empty
+(0-byte) files, which a failed transfer leaves behind and which can never be
+opened, are skipped with a warning naming them (a single `root://` file given
+by name is not checked). `suep-submit`
 freezes the resolved file list per task at submission time. `group` drives the
 styling: `background` stacked, `signal` overlaid, `is_data` points. Every MC
 `xs` in the MDS sets is the placeholder `1.0`, so never pass `--lumi` to them

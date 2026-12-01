@@ -107,7 +107,7 @@ is `_registry: ../../datasets.yaml` plus the names to use, optionally with
 per-set overrides (`name: {color: ...}`), or with `_from:` to take an entry
 under another name. Add a new dataset to `datasets.yaml`, not to a config. A
 `files:` entry may be a directory, local or xrootd, which is walked for
-`*.root`. `files_per_job:` there sets that dataset's Slurm shard size.
+`*.root` (0-byte files are skipped with a warning). `files_per_job:` there sets that dataset's Slurm shard size.
 
 ## Fill time or plot time: decide before running anything
 
@@ -210,6 +210,10 @@ regions:
   - Never write `per_object`.
 - `<cut>: null` in a child deletes an inherited cut, and `evt_vars: []`
   clears an inherited list.
+- A top-level `prefilter: [sel, ...]` in `histograms.yaml` (OR-ed): only
+  events passing it are processed, before the overlay and the clustering, so
+  every region applies it on top of its own cuts. It is used in
+  `configs_mds_src_bkg_zb`. See `docs/configuration.md`.
 - A per-system family of regions can be written once with a `_repeat` inside
   `regions:`, using the file's `_axes`. `<SYS>` / `<SYSU>` are substituted in
   every string. The sigil is `<...>` because the labels are full of LaTeX

@@ -232,6 +232,27 @@ def test_an_xrootd_wildcard_matches_its_own_directory_only(monkeypatch):
         "root://host//eos/d/failed/a_2.root"]
 
 
+def test_an_empty_xrootd_file_is_skipped_and_reported(monkeypatch):
+    client = pytest.importorskip("XRootD.client")
+
+    def entry(name, size):
+        return SimpleNamespace(name=name, statinfo=SimpleNamespace(flags=0, size=size))
+
+    class FakeFS:
+        def __init__(self, url):
+            pass
+
+        def dirlist(self, path, flags):
+            return SimpleNamespace(ok=True, message=""), [entry("a.root", 100),
+                                                         entry("b.root", 0)]
+
+    monkeypatch.setattr(client, "FileSystem", FakeFS)
+    empty = []
+
+    assert inputs._resolve_xrootd("root://host//eos/d", empty) == ["root://host//eos/d/a.root"]
+    assert empty == ["root://host//eos/d/b.root"]
+
+
 # ── region keywords ───────────────────────────────────────────────
 
 
