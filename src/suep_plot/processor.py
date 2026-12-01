@@ -33,7 +33,7 @@ from .corrections import apply_corrections, build_correctors, correction_weights
 from .fill import build_histograms, fill_histograms, prepare_events, selection_mask
 from .inputs import file_specs, lumi_mask_path, resolve_sample_files, select_samples
 from .overlay import overlay_for_run
-from .overlay_pool import load_sample_plan, plan_dir, pool_definition, prepare_plans
+from .overlay_pool import pool_definition, require_plans
 from .reweights import apply_reweights, reweight_weights
 from .status import output_name
 
@@ -194,31 +194,21 @@ class SuepProcessor(processor.ProcessorABC):
         return accumulator
 
 
-def _prepare_overlay_plans(cs, output_dir: Path, todo, all_files: dict,
-                           make_missing: bool) -> None:
-    """Make (*make_missing*) or require the run's ZeroBias pairing plans.
+def _require_overlay_plans(cs, output_dir: Path, todo) -> None:
+    """Refuse to process without the run's ZeroBias pairing plans.
 
-    Every simulated file about to be processed must be in its sample's plan:
-    a plan is frozen once made, so a file that appeared later is refused here
-    rather than on its first chunk.
+    The plans are made beforehand (``suep-overlay-plan``: it opens every pool
+    and MC file to count its events).  Every simulated file about to be
+    processed must be in its sample's plan: a plan is frozen once made, so a
+    file that appeared later is refused here rather than on its first chunk.
     """
     if cs.overlay is None or cs.overlay.zerobias is None:
         return
-    simulated = [(name, files) for name, cfg, files, _, _ in todo
-                 if not cfg.get("is_data", False)]
-    if not simulated:
-        return
-    source = cs.overlay.zerobias
-    if make_missing:
-        prepare_plans(output_dir, source.pool, source.lumi_mask,
-                      {name: all_files[name] for name, _ in simulated})
-    for name, files in simulated:
-        plan = load_sample_plan(plan_dir(output_dir), name)
-        try:
-            for path in files:
-                plan.block_of(path)
-        except ValueError as e:
-            raise SystemExit(f"ERROR: {e}") from None
+    simulated = {name: files for name, cfg, files, _, _ in todo
+                 if not cfg.get("is_data", False)}
+    if simulated:
+        source = cs.overlay.zerobias
+        require_plans(output_dir, source.pool, source.lumi_mask, simulated)
 
 
 def _inputs_mtime(files: list[str], config_dir: Path,
@@ -321,7 +311,6 @@ def run_all(
     print(f"Processing {len(sample_defs)} sample(s), {len(hist_defs)} histogram(s)")
 
     todo = []
-    all_files = {}       # sample -> its whole file list, before --file-range
     for name, cfg in sample_defs.items():
         # A caller-supplied list is already resolved: no directory walk here,
         # so a shard processes exactly the files it was submitted with.
@@ -332,7 +321,6 @@ def run_all(
                 print(f"  WARNING: sample '{name}' has no 'files' entry, skipping")
                 continue
             files = resolve_sample_files(cfg)
-            all_files[name] = files
         tree = cfg.get("tree", "Events")
         if not files:
             print(f"  WARNING: no files resolved for '{name}', skipping")
@@ -353,10 +341,9 @@ def run_all(
                 continue
         todo.append((name, cfg, files, tree, out_path))
 
-    # The ZeroBias pairs are fixed before anything is processed: made here for
-    # a direct run, by suep-submit for its array tasks (which get a file_list).
-    _prepare_overlay_plans(cs, output_dir, todo, all_files,
-                           make_missing=file_list is None)
+    # The ZeroBias pairs are fixed before anything is processed, by
+    # suep-overlay-plan; every run and array task only reads them.
+    _require_overlay_plans(cs, output_dir, todo)
     overlay = overlay_for_run(cs, output_dir)
     proc = SuepProcessor(hist_defs, sel_defs, correctors, sample_defs, derive_fn,
                          reweighters, settings, overlay=overlay)

@@ -167,9 +167,11 @@ suep_mMed125_mDark2:
 # The ZeroBias pool of the muon-rechit overlay (overlay.yaml, e.g.
 # configs_mds_src_bkg_zb): every 2024 era, C to I.  Era C is the Oct 2026
 # production only -- the Aug one (260810_140025, the zerobias_2024C sample
-# above) covers the same events.  Era E is its task plus the lumi-masked
-# recovery task, which are complementary.  29,180 files; the Golden JSON
-# (applied by overlay.yaml, not here) keeps ~89% of the events.
+# above) covers the same events.  Eras E and F are each their task plus a
+# lumi-masked recovery task (E 261105_095816, F 261120_102812, the lumis the
+# first task missed), which are complementary.  31,280 files on 2026-11-24
+# (F's recovery may still be adding files); the Golden JSON (applied by
+# overlay.yaml, not here) certifies 608.8M of their events.
 zerobias_2024:
   files:
   - root://eos.grid.vbc.ac.at//eos/vbc/experiments/cms/store/user/lian/MDSnano/ZeroBias/MDSnano_Run2024C-2024CDEReprocessing-v1/261021_121149

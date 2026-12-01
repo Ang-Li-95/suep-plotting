@@ -33,8 +33,8 @@ import awkward as ak
 
 from .config import ConfigError, load_config_file
 from .fill import compile_expr
-from .overlay_pool import (PoolPlan, ZeroBiasPicker, build_sample_plan, plan_dir,
-                           pool_definition)
+from .overlay_pool import (PoolPlan, ZeroBiasPicker, build_sample_plan, certified_entries,
+                           plan_dir, pool_definition)
 from .propagation import min_dr, min_dr_bent, reachable_gen_muons
 
 # The rechit collections the overlay rebuilds, and the timing field each one
@@ -134,22 +134,32 @@ def overlay_for_run(cs, run_dir) -> Overlay | None:
     return Overlay(cs.overlay, picker, cs.selections, cs.derive_fn, cs.settings)
 
 
+# Pool files the expression check draws its ZeroBias partners from.
+PREVIEW_POOL_FILES = 3
+
+
 def overlay_preview(cs, first_files: dict[str, str]) -> Overlay | None:
     """An overlay for checking expressions, with no run directory.
 
-    Each sample's first file (*first_files*) gets one block: the files of the
-    pool's first directory, read in their listed order.  Nothing is written.
+    The pool is the first PREVIEW_POOL_FILES files of the pool's first
+    directory, counted here; each sample's first file (*first_files*) gets
+    all of their certified events.  Nothing is written.
     """
     if cs.overlay is None:
         return None
     source = cs.overlay.zerobias
     if source is None:
         return Overlay(cs.overlay)
-    from .inputs import _resolve_files, file_specs
+    from coffea.lumi_tools import LumiMask
+
+    from .inputs import _resolve_files, file_specs, lumi_mask_path
 
     first_spec = file_specs(pool_definition(source.pool))[:1]
-    pool = PoolPlan(source.pool, source.lumi_mask, "", 0, tuple(_resolve_files(first_spec)))
-    plans = {sample: build_sample_plan(sample, [mc_file], pool)
+    files = tuple(_resolve_files(first_spec)[:PREVIEW_POOL_FILES])
+    mask = LumiMask(str(lumi_mask_path(source.lumi_mask)))
+    certified = tuple(len(certified_entries(path, mask)) for path in files)
+    pool = PoolPlan(source.pool, source.lumi_mask, "", 0, files, certified)
+    plans = {sample: build_sample_plan(sample, [mc_file], [sum(certified)], pool)
              for sample, mc_file in first_files.items()}
     picker = ZeroBiasPicker.in_memory(pool, plans, zerobias_collections(source))
     return Overlay(cs.overlay, picker, cs.selections, cs.derive_fn, cs.settings)

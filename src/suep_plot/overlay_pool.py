@@ -5,31 +5,39 @@ directory, so that independent Slurm tasks, chunks and resubmissions never
 use one ZeroBias event twice within a sample, and a run can be repeated:
 
 ``<run>/overlay/pool.json``
-    the pool: its files (sorted), the run's seed, the lumi mask
+    the pool: its files (sorted), how many events of each the lumi mask
+    certifies, the run's seed, the lumi mask
 ``<run>/overlay/<sample>.json``
-    the sample's MC files and, for each, its block of pool files
+    the sample's MC files with their entries, the sample's order of the pool
+    files, and each MC file's range in the resulting stream of events
 
 How a pair is made (docs/design-notes.md, "The ZeroBias overlay"):
 
-1. Per sample, the P pool files are shuffled (seed: run seed and sample name)
-   and cut into G disjoint blocks of k = P // G files, one per MC file.  Two
-   MC files of a sample therefore never share a ZeroBias file.
-2. MC file g reads its block as a stream s_g: the block's files in their
-   shuffled order and, inside each file, the entries the lumi mask certifies,
-   shuffled by a seeded hash.  Every certified event of the block is in s_g
-   once.
-3. MC entry j of file g is paired with s_g[j].  j is the entry number in the
-   MC file, so chunk size, task order and resubmission cannot change a pair.
-   Only if a file has more events than its block holds does s_g wrap around;
-   those events are flagged as reused.
+1. Per sample, the P pool files are shuffled (seed: run seed and sample
+   name).  Read in that order, with the certified entries of each file
+   shuffled by a seeded hash, they form one stream S of every certified
+   ZeroBias event, each once.
+2. The MC files get consecutive, disjoint ranges of S, each as long as the
+   file has entries: no two MC events of a sample share a ZeroBias event.
+3. MC entry j of file g is paired with S[start_g + j].  j is the entry number
+   in the MC file, so chunk size, task order and resubmission cannot change
+   a pair.  Only if the sample has more events than the pool certifies are
+   the ranges shortened (in proportion) and wrapped around; those events are
+   flagged as reused.
+
+The ranges need two counts nobody stores: the certified events of every pool
+file and the entries of every MC file.  :func:`make_plans` counts them
+(``suep-overlay-plan``), in parallel and cached, since files do not change.
 """
 
 from __future__ import annotations
 
+import gzip
 import hashlib
 import json
 import os
 import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -38,39 +46,54 @@ import numpy as np
 
 PLAN_DIR_NAME = "overlay"
 POOL_FILE = "pool.json"
+PLAN_VERSION = 2
 # Entries read from a ZeroBias file at a time: the shuffled stream needs
 # events from all over a file, and reading it in steps bounds the memory.
 READ_STEP = 5000
 EVENT_ID_BRANCHES = ("run", "luminosityBlock", "event")
+DEFAULT_CACHE_DIR = Path("~/.cache/suep-plotting/overlay")
+# Counting the events of the pool and MC files (the census): files per task
+# handed to a counting process, and threads in each to wait on xrootd.
+COUNT_IN_PROCESSES = True
+COUNT_BATCH = 200
+THREADS_PER_PROCESS = 4
+MAKE_PLANS_HINT = ("make them first, on a compute node: python -m suep_plot.cli "
+                   "overlay-plan -c <set> -o <run dir> (docs/overlay.md)")
 
 
 @dataclass(frozen=True)
 class PoolPlan:
-    """``pool.json``: the ZeroBias files of a run and how they are shuffled."""
+    """``pool.json``: the ZeroBias files of a run and their certified events."""
 
     name: str                  # the datasets.yaml entry
     lumi_mask: str             # as overlay.yaml gives it
     lumi_mask_sha256: str
     seed: int                  # drawn from the clock when the run's plan is made
     files: tuple[str, ...]
+    certified: tuple[int, ...]  # events of each file the lumi mask certifies
 
 
 @dataclass(frozen=True)
 class SamplePlan:
-    """``<sample>.json``: each MC file of a sample and its block of pool files."""
+    """``<sample>.json``: each MC file of a sample and its range of the stream."""
 
     sample: str
     mc_files: tuple[str, ...]
-    blocks: tuple[tuple[int, ...], ...]   # pool indices, one block per MC file
+    entries: tuple[int, ...]    # per MC file
+    order: tuple[int, ...]      # pool indices, in the sample's stream order
+    starts: tuple[int, ...]     # per MC file: where its range of the stream starts
+    lengths: tuple[int, ...]    # per MC file: how many stream events it owns
 
-    def block_of(self, mc_file: str) -> tuple[int, ...]:
+    def range_of(self, mc_file: str) -> tuple[int, int]:
+        """(start, length) of *mc_file*'s range of the stream."""
         try:
-            return self.blocks[self.mc_files.index(mc_file)]
+            g = self.mc_files.index(mc_file)
         except ValueError:
             raise ValueError(
                 f"overlay: {mc_file} is not in the frozen pairing plan of sample "
                 f"'{self.sample}'.  The plan lists the files the run was set up "
                 "with; process this file in a new output directory.") from None
+        return self.starts[g], self.lengths[g]
 
 
 # ── making and reading the plans ──────────────────────────────────
@@ -80,56 +103,102 @@ def plan_dir(run_dir: str | Path) -> Path:
     return Path(run_dir) / PLAN_DIR_NAME
 
 
-def prepare_plans(run_dir, pool_name: str, lumi_mask: str,
-                  sample_files: dict[str, list[str]]) -> None:
+def make_plans(run_dir, pool_name: str, lumi_mask: str,
+               sample_files: dict[str, list[str]], *, workers: int = 16,
+               cache_dir: str | Path | None = None) -> None:
     """Make the run's pool plan and one plan per sample, unless they exist.
 
-    An existing plan is reused as it is (that is what keeps a resubmission on
+    An existing plan is kept as it is (that is what keeps a resubmission on
     the same pairs); it must have been made for the same pool and lumi mask.
-    *sample_files* maps each simulated sample to its full, sorted file list.
+    *sample_files* maps each simulated sample to its sorted file list.  Every
+    pool and MC file is opened once to count its events (*workers*
+    processes); the counts are cached in *cache_dir*.
     """
     directory = plan_dir(run_dir)
-    pool = _ensure_pool(directory, pool_name, lumi_mask)
+    cache = Path(cache_dir or DEFAULT_CACHE_DIR).expanduser()
+    pool = _ensure_pool(directory, pool_name, lumi_mask, workers, cache)
     for sample, files in sample_files.items():
-        if not (directory / f"{sample}.json").exists():
-            plan = build_sample_plan(sample, files, pool)
-            _write_once(directory / f"{sample}.json", _to_json(plan))
+        path = directory / f"{sample}.json"
+        if path.exists():
+            print(f"Overlay: {sample}: plan exists, kept")
+            continue
+        print(f"Overlay: {sample}: counting the entries of {len(files)} MC file(s) ...")
+        entries = cached_counts(cache / "mc_entries.json.gz", files, count_entries,
+                                workers, what="MC file")
+        plan = build_sample_plan(sample, files, entries, pool)
+        _write_once(path, _to_json(plan))
+        used = sum(plan.lengths)
+        print(f"Overlay: {sample}: {sum(entries):,} events, {used:,} of the pool's "
+              f"{sum(pool.certified):,} certified ZeroBias events assigned")
+
+
+def require_plans(run_dir, pool_name: str, lumi_mask: str,
+                  sample_files: dict[str, list[str]]) -> None:
+    """Refuse to process unless the plans exist, match overlay.yaml, and list
+    every file about to be processed."""
+    directory = plan_dir(run_dir)
+    pool = load_pool(directory)
+    _check_pool_matches(pool, directory, pool_name, lumi_mask)
+    for sample, files in sample_files.items():
+        plan = load_sample_plan(directory, sample)
+        try:
+            for path in files:
+                plan.range_of(path)
+        except ValueError as e:
+            raise SystemExit(f"ERROR: {e}") from None
 
 
 def load_pool(directory: Path) -> PoolPlan:
     path = Path(directory) / POOL_FILE
     if not path.exists():
-        raise SystemExit(f"ERROR: no overlay plan in {directory}: suep-run and "
-                         "suep-submit make it before processing")
+        raise SystemExit(f"ERROR: no ZeroBias overlay plan in {directory}: "
+                         f"{MAKE_PLANS_HINT}")
     raw = json.loads(path.read_text())
-    return PoolPlan(**{**raw, "files": tuple(raw["files"])})
+    if raw.get("version") != PLAN_VERSION:
+        raise SystemExit(f"ERROR: the overlay plan in {directory} was made by an "
+                         "older version of the overlay (blocks of whole files); "
+                         "use a new output directory")
+    return PoolPlan(raw["name"], raw["lumi_mask"], raw["lumi_mask_sha256"], raw["seed"],
+                    tuple(raw["files"]), tuple(raw["certified"]))
 
 
 def load_sample_plan(directory: Path, sample: str) -> SamplePlan:
     path = Path(directory) / f"{sample}.json"
     if not path.exists():
-        raise SystemExit(f"ERROR: no overlay plan for sample '{sample}' in "
-                         f"{directory}: suep-run and suep-submit make it before "
-                         "processing")
+        raise SystemExit(f"ERROR: no ZeroBias overlay plan for sample '{sample}' in "
+                         f"{directory}: {MAKE_PLANS_HINT}")
     raw = json.loads(path.read_text())
-    return SamplePlan(raw["sample"], tuple(raw["mc_files"]),
-                      tuple(tuple(block) for block in raw["blocks"]))
+    if raw.get("version") != PLAN_VERSION:
+        raise SystemExit(f"ERROR: the overlay plan {path} was made by an older "
+                         "version of the overlay; use a new output directory")
+    return SamplePlan(raw["sample"], *(tuple(raw[key]) for key in
+                                       ("mc_files", "entries", "order", "starts",
+                                        "lengths")))
 
 
-def build_sample_plan(sample: str, mc_files: list[str], pool: PoolPlan) -> SamplePlan:
-    """One disjoint block of k = P // G pool files per MC file (see module doc)."""
-    n_pool, n_mc = len(pool.files), len(mc_files)
-    files_per_block = n_pool // n_mc if n_mc else 0
-    if files_per_block == 0:
-        raise SystemExit(f"ERROR: overlay: sample '{sample}' has {n_mc} files but "
-                         f"the ZeroBias pool only {n_pool}; every MC file needs "
-                         "ZeroBias files of its own")
+def build_sample_plan(sample: str, mc_files: list[str], entries: list[int],
+                      pool: PoolPlan) -> SamplePlan:
+    """The sample's stream order and one range of it per MC file (module doc)."""
+    entries = np.asarray(entries, dtype=np.int64)
+    available = int(sum(pool.certified))
+    if available == 0:
+        raise SystemExit(f"ERROR: overlay: the ZeroBias pool '{pool.name}' has no "
+                         "event the lumi mask certifies")
+    needed = int(entries.sum())
+    if needed <= available:
+        lengths = entries
+    else:
+        # Not enough: every file gets the same fraction, and wraps around.
+        lengths = entries * available // needed
+        print(f"  WARNING: overlay: sample '{sample}' has {needed:,} events but the "
+              f"pool certifies {available:,}: about {1 - available / needed:.0%} of "
+              "its events will get a reused partner (flagged)")
+    starts = np.concatenate([[0], np.cumsum(lengths)[:-1]]).astype(np.int64)
     rng = np.random.default_rng(_sample_seed(pool.seed, sample))
-    order = rng.permutation(n_pool)
-    blocks = tuple(tuple(int(i) for i in order[g * files_per_block:
-                                               (g + 1) * files_per_block])
-                   for g in range(n_mc))
-    return SamplePlan(sample, tuple(mc_files), blocks)
+    order = rng.permutation(len(pool.files))
+    return SamplePlan(sample, tuple(mc_files), tuple(int(n) for n in entries),
+                      tuple(int(i) for i in order), tuple(int(s) for s in starts),
+                      tuple(int(n) for n in lengths))
 
 
 def pool_definition(name: str) -> dict:
@@ -143,28 +212,42 @@ def pool_definition(name: str) -> dict:
     return registry[name]
 
 
-def _ensure_pool(directory: Path, pool_name: str, lumi_mask: str) -> PoolPlan:
+def _ensure_pool(directory: Path, pool_name: str, lumi_mask: str, workers: int,
+                 cache: Path) -> PoolPlan:
     from .inputs import lumi_mask_path, resolve_sample_files
 
-    mask_sha = _sha256(lumi_mask_path(lumi_mask))
     if (directory / POOL_FILE).exists():
         pool = load_pool(directory)
-        if (pool.name, pool.lumi_mask_sha256) != (pool_name, mask_sha):
-            raise SystemExit(
-                f"ERROR: the overlay plan in {directory} was made for pool "
-                f"'{pool.name}' with lumi mask {pool.lumi_mask}; overlay.yaml now "
-                f"says '{pool_name}' with {lumi_mask}.  Use a new output directory.")
+        _check_pool_matches(pool, directory, pool_name, lumi_mask)
         return pool
 
+    mask_file = lumi_mask_path(lumi_mask)
+    mask_sha = _sha256(mask_file)
     print(f"Overlay: listing the ZeroBias pool '{pool_name}' ...")
     files = resolve_sample_files(pool_definition(pool_name))
     if not files:
         raise SystemExit(f"ERROR: overlay: the ZeroBias pool '{pool_name}' has no files")
-    pool = PoolPlan(pool_name, str(lumi_mask), mask_sha, time.time_ns(), tuple(files))
-    raw = _write_once(directory / POOL_FILE, asdict(pool))
-    print(f"Overlay: {len(files)} ZeroBias files, seed {raw['seed']}, "
-          f"plans in {directory}")
-    return PoolPlan(**{**raw, "files": tuple(raw["files"])})
+    print(f"Overlay: counting the certified events of {len(files)} ZeroBias file(s) ...")
+    counter = _CertifiedCounter(str(mask_file))
+    certified = cached_counts(cache / f"pool_certified_{mask_sha[:16]}.json.gz", files,
+                              counter, workers, what="ZeroBias file", unreadable_is_zero=True)
+    pool = PoolPlan(pool_name, str(lumi_mask), mask_sha, time.time_ns(), tuple(files),
+                    tuple(certified))
+    raw = _write_once(directory / POOL_FILE, {"version": PLAN_VERSION, **asdict(pool)})
+    print(f"Overlay: {len(files)} ZeroBias files, {sum(raw['certified']):,} certified "
+          f"events, seed {raw['seed']}, plans in {directory}")
+    return load_pool(directory)
+
+
+def _check_pool_matches(pool: PoolPlan, directory: Path, pool_name: str,
+                        lumi_mask: str) -> None:
+    from .inputs import lumi_mask_path
+
+    if (pool.name, pool.lumi_mask_sha256) != (pool_name, _sha256(lumi_mask_path(lumi_mask))):
+        raise SystemExit(
+            f"ERROR: the overlay plan in {directory} was made for pool "
+            f"'{pool.name}' with lumi mask {pool.lumi_mask}; overlay.yaml now "
+            f"says '{pool_name}' with {lumi_mask}.  Use a new output directory.")
 
 
 def _write_once(path: Path, payload: dict) -> dict:
@@ -186,8 +269,9 @@ def _write_once(path: Path, payload: dict) -> dict:
 
 
 def _to_json(plan: SamplePlan) -> dict:
-    return {"sample": plan.sample, "mc_files": list(plan.mc_files),
-            "blocks": [list(block) for block in plan.blocks]}
+    return {"version": PLAN_VERSION, "sample": plan.sample,
+            **{key: list(getattr(plan, key)) for key in
+               ("mc_files", "entries", "order", "starts", "lengths")}}
 
 
 def _sample_seed(seed: int, sample: str) -> int:
@@ -197,6 +281,152 @@ def _sample_seed(seed: int, sample: str) -> int:
 
 def _sha256(path: Path) -> str:
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+# ── counting events (the census) ──────────────────────────────────
+
+
+def count_entries(path: str) -> int:
+    """Entries of the Events tree of one file."""
+    import uproot
+
+    with uproot.open(path) as root_file:
+        return int(root_file["Events"].num_entries)
+
+
+def certified_entries(path: str, mask) -> np.ndarray:
+    """The entries of one file whose lumi section *mask* certifies, ascending."""
+    import uproot
+
+    with uproot.open(path) as root_file:
+        ids = root_file["Events"].arrays(["run", "luminosityBlock"], library="np")
+    return np.flatnonzero(mask(ids["run"].astype(np.uint32),
+                               ids["luminosityBlock"].astype(np.uint32)))
+
+
+class _CertifiedCounter:
+    """count(path) = certified events of a file.
+
+    Picklable for the counting processes: it carries the mask's path, and
+    each process builds its LumiMask once, on its first file.
+    """
+
+    def __init__(self, mask_file: str):
+        self.mask_file = mask_file
+        self._mask = None
+
+    def __getstate__(self):
+        return {"mask_file": self.mask_file, "_mask": None}
+
+    def __call__(self, path: str) -> int:
+        if self._mask is None:
+            from coffea.lumi_tools import LumiMask
+
+            self._mask = LumiMask(self.mask_file)
+        return len(certified_entries(path, self._mask))
+
+
+def cached_counts(cache_file: Path, paths: list[str], count, workers: int, *,
+                  what: str, unreadable_is_zero: bool = False) -> list[int]:
+    """``count(path)`` for every path, from *cache_file* where known.
+
+    Files do not change once written, so a count is computed once per file
+    and kept.  A file that cannot be read after a retry is fatal, or, with
+    *unreadable_is_zero*, counted as 0 (never picked) and reported; it is not
+    cached, so the next plan tries it again.
+    """
+    known = _read_cache(cache_file)
+    missing = [p for p in dict.fromkeys(paths) if p not in known]
+    if missing:
+        print(f"  {len(paths) - len(missing)} known, {len(missing)} to open "
+              f"({workers} at a time)")
+        found, failed = _count_all(missing, count, workers)
+        if failed:
+            retried, failed = _count_all(failed, count, workers)
+            found.update(retried)
+        known.update(found)
+        _write_cache(cache_file, known)
+        if failed:
+            listing = "\n    ".join(failed[:10])
+            more = f"\n    ... and {len(failed) - 10} more" if len(failed) > 10 else ""
+            message = (f"{len(failed)} {what}(s) could not be read:\n    "
+                       f"{listing}{more}")
+            if not unreadable_is_zero:
+                raise SystemExit(f"ERROR: overlay: {message}")
+            print(f"  WARNING: overlay: {message}\n  They are counted as having "
+                  "no certified event, so none of their events is picked.")
+    return [known.get(p, 0) for p in paths]
+
+
+def _count_all(paths: list[str], count, workers: int) -> tuple[dict, list]:
+    """Run *count* on every path, *workers* at a time; (counts, failed paths).
+
+    Opening a file is mostly uproot parsing its header in Python, which holds
+    the GIL, so threads share one core: the counting runs in processes
+    (spawned, so no xrootd client state is forked), each with a few threads
+    to wait on xrootd.  COUNT_IN_PROCESSES = False keeps it in this process
+    (the tests, whose stand-in counters are not importable).
+    """
+    found, failed = {}, []
+    batches = [paths[i:i + COUNT_BATCH] for i in range(0, len(paths), COUNT_BATCH)]
+    done, step = 0, max(len(paths) // 20, 1)
+
+    def collect(results):
+        nonlocal done
+        for path, n in results:
+            if n is None:
+                failed.append(path)
+            else:
+                found[path] = n
+            done += 1
+            if done % step == 0 or done == len(paths):
+                print(f"    {done}/{len(paths)}", flush=True)
+
+    if not COUNT_IN_PROCESSES:
+        for batch in batches:
+            collect(_count_batch(batch, count, max(workers, 1)))
+        return found, failed
+
+    import multiprocessing
+    from concurrent.futures import ProcessPoolExecutor, as_completed
+
+    context = multiprocessing.get_context("spawn")
+    with ProcessPoolExecutor(max_workers=max(workers, 1), mp_context=context) as pool:
+        futures = [pool.submit(_count_batch, batch, count, THREADS_PER_PROCESS)
+                   for batch in batches]
+        for future in as_completed(futures):
+            collect(future.result())
+    return found, failed
+
+
+def _count_batch(paths: list[str], count, threads: int) -> list[tuple[str, int | None]]:
+    def one(path):
+        try:
+            return path, int(count(path))
+        except Exception:  # noqa: BLE001 - collected and reported
+            return path, None
+
+    with ThreadPoolExecutor(max_workers=threads) as pool:
+        return list(pool.map(one, paths))
+
+
+def _read_cache(path: Path) -> dict:
+    try:
+        with gzip.open(path, "rt") as handle:
+            return json.load(handle)
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError):
+        print(f"  WARNING: overlay: unreadable count cache {path}, recounting")
+        return {}
+
+
+def _write_cache(path: Path, counts: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f"{path.name}.tmp.{os.getpid()}")
+    with gzip.open(tmp, "wt") as handle:
+        json.dump(counts, handle)
+    os.replace(tmp, path)
 
 
 # ── picking the partners of a chunk ───────────────────────────────
@@ -216,6 +446,7 @@ class ZeroBiasPicker:
         self.collections = tuple(collections)
         self._pool: PoolPlan | None = None
         self._plans: dict[str, SamplePlan] = {}
+        self._stream_ends: dict[str, np.ndarray] = {}
         self._certified: dict[int, np.ndarray] = {}
         self._lumi_mask = None
 
@@ -230,7 +461,7 @@ class ZeroBiasPicker:
     def __getstate__(self):
         state = dict(self.__dict__)
         if self.directory is not None:   # the workers reload from disk
-            state.update(_pool=None, _plans={}, _certified={}, _lumi_mask=None)
+            state.update(_pool=None, _plans={}, _stream_ends={}, _certified={})
         state["_lumi_mask"] = None       # coffea's LumiMask is rebuilt per worker
         return state
 
@@ -239,30 +470,26 @@ class ZeroBiasPicker:
 
         Returns the partner events (``run``, ``luminosityBlock``, ``event`` and
         the collections) in MC entry order, and per event whether its partner
-        is reused because the block ran out.
+        is reused because the file's range ran out.
         """
-        block = self._sample_plan(sample).block_of(mc_file)
-        counts = []          # certified events per block file, as far as needed
-        for pool_index in block:
-            if sum(counts) >= entry_stop:
-                break
-            counts.append(len(self._certified_entries(pool_index)))
-        available = sum(counts)
-        if available == 0:
-            raise ValueError(f"overlay: none of the {len(block)} ZeroBias files "
-                             f"assigned to {mc_file} has a certified event")
+        plan = self._sample_plan(sample)
+        start, length = plan.range_of(mc_file)
+        if length == 0:
+            raise ValueError(f"overlay: no ZeroBias event is assigned to {mc_file}")
+        j = np.arange(entry_start, entry_stop)
+        reused = j >= length
+        positions = start + j % length
 
-        positions = np.arange(entry_start, entry_stop)
-        reused = positions >= available
-        positions = positions % available
-        ends = np.cumsum(counts)
+        order = np.asarray(plan.order)
+        ends = self._ends(sample)
         slot = np.searchsorted(ends, positions, side="right")
-        offset = positions - (ends[slot] - np.asarray(counts)[slot])
+        counts = np.asarray(self._pool_plan().certified)[order]
+        offset = positions - (ends[slot] - counts[slot])
 
         pieces, rows = [], []
         for file_slot in np.unique(slot):
             in_file = np.flatnonzero(slot == file_slot)
-            pool_index = block[file_slot]
+            pool_index = int(order[file_slot])
             entries = self._certified_entries(pool_index)[offset[in_file]]
             pieces.append(self._read(pool_index, entries))
             rows.append(in_file)
@@ -283,6 +510,14 @@ class ZeroBiasPicker:
             self._plans[sample] = load_sample_plan(self.directory, sample)
         return self._plans[sample]
 
+    def _ends(self, sample: str) -> np.ndarray:
+        """Where each file of the sample's stream ends (cumulative events)."""
+        if sample not in self._stream_ends:
+            order = np.asarray(self._sample_plan(sample).order)
+            counts = np.asarray(self._pool_plan().certified, dtype=np.int64)[order]
+            self._stream_ends[sample] = np.cumsum(counts)
+        return self._stream_ends[sample]
+
     def _mask(self):
         if self._lumi_mask is None:
             from coffea.lumi_tools import LumiMask
@@ -295,14 +530,14 @@ class ZeroBiasPicker:
     def _certified_entries(self, pool_index: int) -> np.ndarray:
         """The entries of one pool file the lumi mask certifies, in stream order."""
         if pool_index not in self._certified:
-            import uproot
-
             pool = self._pool_plan()
-            with uproot.open(pool.files[pool_index]) as root_file:
-                ids = root_file["Events"].arrays(["run", "luminosityBlock"],
-                                                 library="np")
-            certified = np.flatnonzero(self._mask()(
-                ids["run"].astype(np.uint32), ids["luminosityBlock"].astype(np.uint32)))
+            path = pool.files[pool_index]
+            certified = certified_entries(path, self._mask())
+            if len(certified) != pool.certified[pool_index]:
+                raise ValueError(
+                    f"overlay: {path} has {len(certified)} certified events, but the "
+                    f"plan counted {pool.certified[pool_index]}: the file changed "
+                    "since the plan was made; use a new output directory")
             self._certified[pool_index] = shuffle_entries(certified, pool.seed, pool_index)
         return self._certified[pool_index]
 

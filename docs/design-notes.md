@@ -161,6 +161,8 @@ above raw.
 
 ## The ZeroBias overlay (`overlay.py`, `overlay_pool.py`, `propagation.py`)
 
+Running it and checking a run: [overlay.md](overlay.md).
+
 - **Before `derive()`, in the processor.** The overlay changes the rechits
   the clusters are built from, so it runs on the chunk as read, right after
   the lumi mask, and `check_expressions` runs it too so expressions on its
@@ -179,27 +181,57 @@ above raw.
   chunk with `ak.cartesian` and flattens them, so the per-pair formula runs
   once on plain arrays.
 - **No ZeroBias event twice within a sample, decided up front.** A sample is
-  up to 1000 independent array tasks, chunked, run in any order and
-  resubmitted. Random draws per task would collide: `wlnu_1j` alone is ~48M
-  events against a pool of ~540M certified ones, about 2M repeated pairs. So
-  the pairs are fixed before any task runs (`overlay_pool`):
+  thousands of independent array tasks, chunked, run in any order and
+  resubmitted. Random draws per task would collide: `wlnu_1j` alone is
+  ~430M events against ~610M certified ZeroBias events. So the pairs are
+  fixed before any task runs (`overlay_pool`):
   1. per sample, the P pool files are shuffled (seed: the run's seed and the
-     sample name) and cut into one disjoint block of k = P // G files per MC
-     file, so two MC files never share a ZeroBias file;
-  2. MC file g reads its block as a stream s_g: the files in that order, and
-     in each the certified entries, shuffled by a splitmix64 hash of (seed,
-     file, entry);
-  3. MC entry j is paired with s_g[j]. j is the entry number in the MC file,
-     so neither the chunk size nor the task order can change a pair.
+     sample name); read in that order, each with its certified entries
+     shuffled by a splitmix64 hash of (seed, file, entry), they form one
+     stream S of every certified event, each once;
+  2. the G MC files take consecutive, disjoint ranges of S, each as long as
+     the file has entries (start_g = the entries of the files before it);
+  3. MC entry j of file g is paired with S[start_g + j]. j is the entry
+     number in the MC file, so neither the chunk size nor the task order can
+     change a pair.
 
-  With P = 29,180 and G <= 1000, a block is >= 29 files, ~540k certified
-  events, against <= 57k events in one MC file. Only if a file outgrew its
-  block would s_g wrap around, and those events are flagged `reused`.
-- **The plans are frozen files, not a function of the inputs.** The block
-  assignment depends on the sample's file list, which grows while CRAB
-  delivers. `<run>/overlay/` stores the pool list and every block explicitly
-  (no numpy stream to re-derive, so a numpy upgrade cannot move a pair), is
-  written once with an atomic hard link, and a file not in it is refused.
+  Only a sample with more events than the pool certifies runs out: its
+  ranges are then shortened in proportion and wrap around, and those events
+  are flagged `reused`.
+- **Ranges sized by events, which takes a census.** The first version gave
+  each MC file a block of k = P // G whole files. That was safe with 1000 MC
+  files per sample (k >= 29), but with every file (G up to ~9.4k, k = 3) a
+  block of three files often held fewer certified events than a tt̄ or W+1j
+  file has entries (~9-14% of their events would have repeated). Sizing by
+  events needs two counts that no file records: each pool file's certified
+  events and each MC file's entries. `make_plans` opens every file once and
+  caches the counts by path, as files never change. Opening a file is mostly
+  uproot parsing its header in Python, which holds the GIL: threads alone
+  counted the 31k pool files on one core in over an hour, so the counting
+  runs in spawned processes (a few threads each, to wait on xrootd), ~25 min
+  for the pool and ~145k MC files on 32 cores. That is too heavy for `suep-submit` on the login node,
+  so the plans are their own step (`suep-overlay-plan`), and `suep-run` /
+  `suep-submit` only read them. A pool file that cannot be opened counts as
+  empty, so it is never picked; an unreadable MC file is fatal, since its
+  range would be wrong.
+- **The picker checks the census.** When a worker first opens a pool file it
+  compares the certified events it finds with the plan's count, and stops on
+  a difference: a changed file would shift every pair after it.
+- **One MC file, one to a few ZeroBias runs.** A ZeroBias file holds ~18.5k
+  certified events (~9k-28k by era) and an MC file 3k-57k, so an MC file's
+  range covers one to four consecutive files of S. Its partners therefore
+  share one to four runs' conditions and pileup, shuffled over the lumi
+  sections. This follows from reading the stream file by file; it is not a
+  requirement. Interleaving files would mix runs within an MC file, but
+  since a touched file is read whole (below), every chunk would then read
+  many more files.
+- **The plans are frozen files, not a function of the inputs.** The ranges
+  depend on the sample's file list, which grows while CRAB delivers.
+  `<run>/overlay/` stores the pool list with its counts, and per sample the
+  order, entries, starts and lengths explicitly (no numpy stream to
+  re-derive, so a numpy upgrade cannot move a pair). Each file is written
+  once with an atomic hard link, and an MC file not in it is refused. Plans
+  of the first version (no `version: 2`) are refused too.
 - **The seed comes from the clock.** Each new run directory pairs
   differently (the user's choice); the seed is in `pool.json`, so a run can
   still be repeated and audited.
@@ -207,7 +239,8 @@ above raw.
   file share lumi sections. Shuffling them means a chunk needs entries from
   all over the file, so a touched file is read whole (only the rechit,
   Jet, Muon and event-id branches, in steps of 5000 entries), and a file
-  shared by two chunks may be read twice.
+  shared by two chunks, or by two MC files at the border of their ranges,
+  may be read twice.
 - **DataClean reuses the set's own definitions.** The ZeroBias prompt objects
   are the cluster isolation's `jet_sel_foriso` / `muon_sel_foriso`, with the
   jet ID from the set's `derive()` run with only the `jet_id` step, so "near

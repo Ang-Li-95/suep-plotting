@@ -61,6 +61,8 @@ extend the one study they vary and override what differs.
 | `configs_mds_data` | reco-only plus isolation cuts, on signal, DY and ZeroBias; no truth steps |
 | `configs_mds_cosmics` | the cluster plots that need no prompt object; `steps: [clusters]` |
 | `configs_mds_src_signal`, `_dy`, `_bkg`, `_zerobias`, `_cosmics` | **one study in five sets**: where a cluster comes from. Regions are event selections (`all`, `trig_met`, `trig_csc`, `trig_dt`) with the event variables; the cuts are the cluster populations per system (`<sys>_src`, or `<sys>_in_jet` / `_on_muon` / `_iso` in `_dy` and `_bkg`) |
+| `configs_mds_src_bkg_zb` | `configs_mds_src_bkg` with the muon rechits rebuilt by the **ZeroBias overlay** (`overlay.yaml`), plus an `overlay` region; see below |
+| `configs_noise_cleaning` | the overlay's MC cleaning only, on the DY noise study's `premix_truth` events (unit weights via a `1/genWeight` reweight); efficiency and purity vs eta, phi, r, \|z\| |
 | `configs_mds_objects` | prompt objects (post-JERC PUPPI MET, HT, jets, leptons) and cluster multiplicities; its own histograms and selections |
 | `configs_mds_sigonly`, `configs_mds_trigger`, `configs_g4compare` | the two signal points only; HLT/L1 trigger efficiencies; pre/post Geant4 fix (its inputs are gone from EOS) |
 | `configs_mds_rpcmerge`, `_rpcmerge_data` | the signal / data studies with `rpc_mode: merge` |
@@ -72,8 +74,8 @@ Each set can describe itself in one line, the `description:` in its
 ### Files of a set
 
 The files are `set.yaml`, `samples.yaml`, `histograms.yaml`, `selections.yaml`,
-`corrections.yaml`, `reweights.yaml`, `derived_plots.yaml`, `columns.yaml` and
-`variables.yaml`.
+`corrections.yaml`, `reweights.yaml`, `derived_plots.yaml`, `columns.yaml`,
+`variables.yaml` and, for the ZeroBias overlay only, `overlay.yaml`.
 
 - A directory is a set if it has a `histograms.yaml` or a `set.yaml`.
 - A missing file is empty, or, when `set.yaml` has `extends: <parent>`, it is
@@ -417,6 +419,31 @@ the old names.
   - Gen-matched CSC rechits per event: `ak.sum(events.cscRechits.llpIdx >= 0,
     axis=1)`. Never sum `events.llp.nHitsCSC`, which double counts.
 
+## Overlay fields (sets with an `overlay.yaml`)
+
+On every simulated sample of such a set, per system (`cscRechits`,
+`dtRecHits`, `rpcRecHits`), the events hold:
+
+- **`events.<coll>`**: the merged rechits, i.e. the kept simulated ones, then
+  the kept ZeroBias ones. Each has `fromZeroBias`. The clustering reads this
+  collection.
+- **`events.<coll>MC`**: every simulated rechit as read, with `cleanKeep`.
+- **`events.<coll>ZB`**: the partner's rechits, with `dataCleanKeep`; only when
+  ZeroBias is added.
+- **`events.overlay`**: the partner's `run`, `luminosityBlock`, `event`, and
+  `reused`.
+
+So, for example:
+
+- simulated rechits the cleaning dropped:
+  `ak.sum(~events.cscRechitsMC.cleanKeep, axis=1)`;
+- an object cut on origin: `events.cscRechits.fromZeroBias`.
+
+`configs/configs_mds_src_bkg_zb/variables.yaml` and its `overlay` region are
+the model. Data samples and every other collection are untouched. The keys of
+`overlay.yaml` are in `docs/configuration.md`; running and checking an overlay
+set is in the run-suep skill and `docs/overlay.md`.
+
 ## Branches (2024 signal MDSNano, verified)
 
 - Triggers:
@@ -441,5 +468,7 @@ given sample really has.
   the parameters, `rpc_mode`, and what each step costs.
 - `docs/mds-study.md`: the physics of the MDS cluster study, the cluster
   populations, and the event display.
+- `docs/overlay.md`: the ZeroBias overlay: what it does, how it was checked,
+  its limits.
 - `docs/known-issues.md`: clustering memory grows as N² per event.
 - `docs/histogram-renames.tsv`: old to new histogram names.

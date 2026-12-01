@@ -238,7 +238,7 @@ def submit_jobs(
 
     from .inputs import load_samples, resolve_sample_files, select_samples
     from .overlay import load_overlay_config
-    from .overlay_pool import prepare_plans
+    from .overlay_pool import require_plans
 
     samples = select_samples(load_samples(config_dir / "samples.yaml"),
                              samples_filter)
@@ -290,15 +290,16 @@ def submit_jobs(
             f"{_files_per_job_for(n_files, MAX_ARRAY_INDEX + 1)} (or more), or "
             "submit fewer samples with -s.")
 
-    for d in (work_dir, log_dir, list_dir):
-        d.mkdir(parents=True, exist_ok=True)
-
-    # The ZeroBias pairs of every task are fixed now, before any task runs:
-    # the tasks only read the plans, so they cannot disagree.
+    # The ZeroBias pairs of every task were fixed by suep-overlay-plan before
+    # anything is submitted: the tasks only read the plans, so they cannot
+    # disagree, and a file the plans do not list is refused here.
     overlay = load_overlay_config(config_dir / "overlay.yaml")
     if overlay is not None and overlay.zerobias is not None and simulated_files:
-        prepare_plans(output_dir, overlay.zerobias.pool, overlay.zerobias.lumi_mask,
+        require_plans(output_dir, overlay.zerobias.pool, overlay.zerobias.lumi_mask,
                       simulated_files)
+
+    for d in (work_dir, log_dir, list_dir):
+        d.mkdir(parents=True, exist_ok=True)
 
     task_list = work_dir / "task_list.txt"
     with open(task_list, "w") as f:

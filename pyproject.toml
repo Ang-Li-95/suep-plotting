@@ -35,6 +35,7 @@ suep-submit = "suep_plot.cli:submit"
 suep-status = "suep_plot.cli:status"
 suep-reweight = "suep_plot.cli:reweight"
 suep-config = "suep_plot.cli:config"
+suep-overlay-plan = "suep_plot.cli:overlay_plan"
 
 [tool.setuptools.packages.find]
 where = ["src"]

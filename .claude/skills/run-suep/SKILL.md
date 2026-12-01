@@ -1,6 +1,6 @@
 ---
 name: run-suep
-description: Run, submit and plot with the suep-plotting framework — suep-run / suep-submit / suep-status / suep-plot / suep-config check — plus the environment and grid proxy they need, which config set and output directory to use, and the traps (local runs get killed, `-c` must name a config set, never pass --lumi to the MDS sets). Use this whenever the user asks to process samples, fill histograms, re-plot, submit to Slurm, check or resubmit failed jobs, or asks "why did the run fail / produce nothing". For *editing* configs (new histogram, selection, efficiency plot), use the add-plots skill instead.
+description: Run, submit and plot with the suep-plotting framework — suep-run / suep-submit / suep-status / suep-plot / suep-config check — plus the environment and grid proxy they need, which config set and output directory to use, ZeroBias-overlay runs (`overlay.yaml`) and how to check them, and the traps (local runs get killed, `-c` must name a config set, never pass --lumi to the MDS sets). Use this whenever the user asks to process samples, fill histograms, re-plot, submit to Slurm, check or resubmit failed jobs, or asks "why did the run fail / produce nothing". For *editing* configs (new histogram, selection, efficiency plot), use the add-plots skill instead.
 ---
 
 # Running, submitting and plotting
@@ -207,7 +207,53 @@ suep-plot $OUT/run_a $OUT/run_b -o $OUT/cmp -c configs/configs_mds   # overlay t
 
 `bash $OUT/configs_mds/slurm/merge_and_plot.sh` is the same as `suep-plot $OUT/configs_mds`.
 
-## 8. Traps that have bitten
+## 8. Sets with a ZeroBias overlay (`overlay.yaml`)
+
+`configs_mds_src_bkg_zb` rebuilds the CSC/DT/RPC rechits of every simulated
+event: it keeps the hard-process-like ones and adds those of a certified 2024
+ZeroBias event. `configs_noise_cleaning` only cleans, on the DY noise study's
+events. The commands are the same as for any set, but:
+
+- **Make the pairing plans first, on a compute node:**
+
+  ```bash
+  srun --partition=c --time=02:00:00 --cpus-per-task=8 --mem=16000 \
+      python -m suep_plot.cli overlay-plan -c configs/configs_mds_src_bkg_zb -o $OUT/<run> --workers 32
+  ```
+
+  - It writes `overlay/pool.json` and `overlay/<sample>.json`, giving each MC
+    file its own range of certified ZeroBias events.
+  - It opens all ~31k pool files and every MC file once, to count events. The
+    counts are cached in `~/.cache/suep-plotting/overlay/`, so a later run
+    directory is quick.
+  - `-s` limits the samples, and `--file-range A:B` the files of each (test
+    runs).
+  - `suep-run`, `suep-submit` and the array tasks only read the plans, and
+    stop without them.
+- **The run directory fixes the pairs.**
+  - Reruns and `--resubmit` into the same directory get the same partners.
+  - A new directory draws a new seed (from the clock) and new pairs.
+- **The plans are never remade.** An MC file missing from its sample's plan
+  is fatal (`not in the frozen pairing plan`), e.g. after the dataset grew on
+  EOS. Use a new output directory; never edit or delete `overlay/`.
+- **One submission is one array of at most 3,001 tasks.** With every
+  background file (~145k) that means `--files-per-job` of 49 or more.
+- **Signal samples are refused.** Their rechits carry `llp*` truth fields that
+  ZeroBias rechits lack.
+- **Check a run** with `docs/overlay.md`:
+  - `python scripts/compare_cleaning.py <noise_cleaning run>` (cleaning vs
+    the noise study);
+  - `python scripts/compare_pickles.py a.pkl b.pkl` (same directory must be
+    identical, a new one must differ);
+  - `python scripts/check_overlay.py <run> <sample> -n 2` (merge adds up, no
+    ZeroBias event twice, none reused).
+
+  All three run on a compute node.
+- **Before a full overlay submission:** plan a test directory with
+  `--file-range 0:2`, run one file and these checks, then let the user review
+  the result.
+
+## 9. Traps that have bitten
 
 - **Never pass `--lumi` to an MDS set.** `xs: 1.0` there is a placeholder
   (`suep-plot` warns), and lumi scaling distorts the Clopper–Pearson
@@ -241,7 +287,7 @@ suep-plot $OUT/run_a $OUT/run_b -o $OUT/cmp -c configs/configs_mds   # overlay t
   is not in the reachable `jet_jerc.json.gz`. The error lists what is
   available.
 
-## 9. Helper scripts (plot time, on existing pickles)
+## 10. Helper scripts (plot time, on existing pickles)
 
 ```bash
 python scripts/compare_eps.py $OUT/configs_mds $OUT/configs_mds_minpts50 $OUT/cmp_minpts "min 10" "min 50"
@@ -271,5 +317,7 @@ It submits `configs_mds`, `configs_mds_minpts50` and `configs_mds_signal`.
 - `docs/derived-columns.md`: `custom/`, with the collections, parameters and
   steps.
 - `docs/mds-study.md`: the MDS cluster study and its reproduction.
+- `docs/overlay.md`: the ZeroBias overlay: running it, checking a run, the
+  check results, its limits.
 - `docs/known-issues.md`: clustering memory grows as N² per event.
 - The add-plots skill: editing histograms, selections and derived plots.

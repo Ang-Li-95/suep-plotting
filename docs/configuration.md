@@ -596,11 +596,14 @@ own premix_truth events (`python scripts/compare_cleaning.py <run_dir>`).
 
 **Picking (`zerobias`).** Every simulated event gets one event of the `pool`
 in a lumi section the `lumi_mask` certifies, and within a sample no ZeroBias
-event is used twice. The pairs are fixed before anything runs, in the run
-directory's `overlay/` (see [running.md](running.md#where-outputs-go) and
+event is used twice. The pairs are fixed before anything runs, by
+`suep-overlay-plan`, in the run directory's `overlay/` (see
+[overlay.md](overlay.md#running-an-overlay-set) and
 [design-notes.md](design-notes.md#the-zerobias-overlay-overlaypy-overlay_poolpy-propagationpy)
-for how). If a simulated file ever had more events than the ZeroBias files set
-aside for it, its partners would repeat: such events have
+for how). The partners of one simulated file come from one to four
+consecutive ZeroBias files, i.e. one to four runs
+([overlay.md](overlay.md#properties-of-the-pairing)). Only a sample with more
+events than the pool certifies would get repeated partners: such events have
 `events.overlay.reused` and are counted in the cutflow as `overlay_zb_reused`.
 
 **DataClean (`data_clean`).** With `{dr: ...}`, the ZeroBias rechits within
@@ -623,6 +626,9 @@ The simulated and ZeroBias rechits must carry the same fields; the signal
 samples' truth fields (`llpIdx`, ...) are therefore refused for now. Not
 overlaid: segments, the HLT MDS clusters and the trigger decisions, which stay
 the simulated ones.
+
+How to run an overlay set and check a run, with the results of those checks:
+[overlay.md](overlay.md).
 
 ---
 

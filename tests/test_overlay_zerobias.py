@@ -19,8 +19,8 @@ from suep_plot.histdefs import Selection
 from suep_plot.overlay import (CleaningCuts, Overlay, OverlayConfig, ZeroBiasSource,
                                add_zerobias, clean_mc, clean_zerobias)
 from suep_plot.overlay_pool import (PoolPlan, ZeroBiasPicker, build_sample_plan,
-                                    load_pool, load_sample_plan, plan_dir,
-                                    prepare_plans, shuffle_entries)
+                                    load_pool, load_sample_plan, make_plans, plan_dir,
+                                    require_plans, shuffle_entries)
 
 CUTS = CleaningCuts(csc_tpeak=(-30, 40), rpc_bx=(0, 1), dr=0.4, genjet_pt=10)
 RECHITS = ("cscRechits", "dtRecHits", "rpcRecHits")
@@ -83,6 +83,13 @@ def _write_zerobias_file(path, first_event_number):
         root_file["Events"].extend(data)
 
 
+@pytest.fixture(autouse=True)
+def count_in_this_process(monkeypatch):
+    """The stand-in counters below are lambdas, which a spawned process could
+    neither receive nor see monkeypatched: count in the test's process."""
+    monkeypatch.setattr(overlay_pool, "COUNT_IN_PROCESSES", False)
+
+
 @pytest.fixture
 def zerobias_files(tmp_path):
     """Six ZeroBias files (events numbered 1000 per file) and the lumi mask."""
@@ -96,8 +103,10 @@ def zerobias_files(tmp_path):
     return paths, str(mask)
 
 
-def _pool(files, mask, seed=12345):
-    return PoolPlan("zb_test", mask, "", seed, tuple(files))
+def _pool(files, mask, seed=12345, certified=None):
+    if certified is None:
+        certified = [EVENTS_PER_LUMI * 3] * len(files)   # 9 per test file
+    return PoolPlan("zb_test", mask, "", seed, tuple(files), tuple(certified))
 
 
 def _picker(pool, plans, collections=RECHITS):
@@ -111,77 +120,171 @@ def _event_numbers(partners):
 # ── the plan ──────────────────────────────────────────────────────
 
 
-def test_each_mc_file_gets_its_own_block_of_pool_files():
-    pool = _pool([f"zb_{i}" for i in range(10)], "mask.json")
-    plan = build_sample_plan("qcd", ["a.root", "b.root", "c.root"], pool)
+def test_each_mc_file_gets_its_own_range_of_events():
+    pool = _pool([f"zb_{i}" for i in range(10)], "mask.json")        # 90 events
+    plan = build_sample_plan("qcd", ["a.root", "b.root", "c.root"], [20, 30, 25], pool)
 
-    blocks = [set(block) for block in plan.blocks]
-    assert [len(b) for b in blocks] == [3, 3, 3]          # k = 10 // 3
-    assert not (blocks[0] & blocks[1] or blocks[0] & blocks[2] or blocks[1] & blocks[2])
+    assert plan.lengths == (20, 30, 25)
+    assert plan.starts == (0, 20, 50)                 # consecutive, disjoint
+    assert plan.range_of("b.root") == (20, 30)
+    assert sorted(plan.order) == list(range(10))      # every pool file, once
 
 
-def test_the_shuffle_depends_on_the_run_seed_and_the_sample():
+def test_the_order_depends_on_the_run_seed_and_the_sample():
     pool = _pool([f"zb_{i}" for i in range(50)], "mask.json")
-    files = ["a.root", "b.root"]
+    files, entries = ["a.root", "b.root"], [5, 5]
 
-    same = build_sample_plan("qcd", files, pool)
-    assert build_sample_plan("qcd", files, pool) == same
-    assert build_sample_plan("wlnu", files, pool).blocks != same.blocks
+    same = build_sample_plan("qcd", files, entries, pool)
+    assert build_sample_plan("qcd", files, entries, pool) == same
+    assert build_sample_plan("wlnu", files, entries, pool).order != same.order
     other_run = _pool(pool.files, "mask.json", seed=pool.seed + 1)
-    assert build_sample_plan("qcd", files, other_run).blocks != same.blocks
+    assert build_sample_plan("qcd", files, entries, other_run).order != same.order
 
 
-def test_a_sample_larger_than_the_pool_is_refused():
-    with pytest.raises(SystemExit, match="ZeroBias files of its own"):
-        build_sample_plan("qcd", ["a", "b", "c"], _pool(["zb_0", "zb_1"], "m"))
+def test_a_sample_larger_than_the_pool_shares_it_in_proportion(capsys):
+    pool = _pool([f"zb_{i}" for i in range(10)], "mask.json")        # 90 events
+    plan = build_sample_plan("qcd", ["a.root", "b.root"], [60, 120], pool)
+
+    assert plan.lengths == (30, 60) and plan.starts == (0, 30)
+    assert "reused partner" in capsys.readouterr().out
+
+
+def test_a_pool_without_certified_events_is_refused():
+    pool = _pool(["zb_0", "zb_1"], "m", certified=[0, 0])
+    with pytest.raises(SystemExit, match="no event the lumi mask certifies"):
+        build_sample_plan("qcd", ["a.root"], [5], pool)
 
 
 @pytest.fixture
 def fake_pool_listing(monkeypatch, zerobias_files):
-    """prepare_plans with the pool listed from the test files, and a clock that ticks."""
+    """make_plans with the pool listed from the test files, every MC file
+    holding 20 entries, and a clock that ticks."""
     files, mask = zerobias_files
     monkeypatch.setattr(overlay_pool, "pool_definition", lambda name: {"files": files})
     monkeypatch.setattr("suep_plot.inputs.resolve_sample_files",
                         lambda cfg: list(cfg["files"]))
+    monkeypatch.setattr(overlay_pool, "count_entries", lambda path: 20)
     ticks = iter(range(1_000_000, 2_000_000, 1000))
     monkeypatch.setattr(overlay_pool.time, "time_ns", lambda: next(ticks))
     return files, mask
 
 
-def test_plans_are_made_once_and_then_frozen(tmp_path, fake_pool_listing):
-    files, mask = fake_pool_listing
-    run = tmp_path / "run"
+def _make(run, mask, sample_files, cache):
+    make_plans(run, "zb_test", mask, sample_files, workers=2, cache_dir=cache)
 
-    prepare_plans(run, "zb_test", mask, {"qcd": ["a.root", "b.root"]})
+
+def test_plans_count_the_events_and_are_then_frozen(tmp_path, fake_pool_listing):
+    files, mask = fake_pool_listing
+    run, cache = tmp_path / "run", tmp_path / "cache"
+
+    _make(run, mask, {"qcd": ["a.root", "b.root"]}, cache)
     first_pool = load_pool(plan_dir(run))
     first_plan = load_sample_plan(plan_dir(run), "qcd")
-    prepare_plans(run, "zb_test", mask, {"qcd": ["a.root", "b.root", "c.root"]})
+    _make(run, mask, {"qcd": ["a.root", "b.root", "c.root"]}, cache)
 
     assert load_pool(plan_dir(run)) == first_pool
     assert load_sample_plan(plan_dir(run), "qcd") == first_plan
     assert first_pool.files == tuple(files)
+    assert first_pool.certified == (9,) * len(files)          # counted from the files
+    assert first_plan.entries == (20, 20) and first_plan.lengths == (20, 20)
 
 
 def test_a_new_run_directory_gets_a_new_seed(tmp_path, fake_pool_listing):
     _, mask = fake_pool_listing
-    prepare_plans(tmp_path / "run_a", "zb_test", mask, {"qcd": ["a.root"]})
-    prepare_plans(tmp_path / "run_b", "zb_test", mask, {"qcd": ["a.root"]})
+    _make(tmp_path / "run_a", mask, {"qcd": ["a.root"]}, tmp_path / "cache")
+    _make(tmp_path / "run_b", mask, {"qcd": ["a.root"]}, tmp_path / "cache")
 
     assert (load_pool(plan_dir(tmp_path / "run_a")).seed
             != load_pool(plan_dir(tmp_path / "run_b")).seed)
 
 
+def test_the_counts_are_cached_across_run_directories(tmp_path, fake_pool_listing,
+                                                       monkeypatch):
+    files, mask = fake_pool_listing
+    opened = []
+    monkeypatch.setattr(overlay_pool, "count_entries",
+                        lambda path: opened.append(path) or 20)
+
+    _make(tmp_path / "run_a", mask, {"qcd": ["a.root", "b.root"]}, tmp_path / "cache")
+    _make(tmp_path / "run_b", mask, {"qcd": ["a.root", "b.root"]}, tmp_path / "cache")
+    monkeypatch.setattr(overlay_pool, "certified_entries",
+                        lambda path, mask: pytest.fail("pool file reopened"))
+    _make(tmp_path / "run_c", mask, {"qcd": ["a.root"]}, tmp_path / "cache")
+
+    assert opened == ["a.root", "b.root"]
+
+
+def test_an_unreadable_mc_file_is_fatal(tmp_path, fake_pool_listing, monkeypatch):
+    _, mask = fake_pool_listing
+
+    def count(path):
+        raise OSError("gone")
+    monkeypatch.setattr(overlay_pool, "count_entries", count)
+    with pytest.raises(SystemExit, match="could not be read"):
+        _make(tmp_path / "run", mask, {"qcd": ["a.root"]}, tmp_path / "cache")
+
+
+def test_an_unreadable_pool_file_counts_as_empty(tmp_path, fake_pool_listing,
+                                                 monkeypatch, capsys):
+    files, mask = fake_pool_listing
+    real = overlay_pool.certified_entries
+
+    def flaky(path, lumi_mask):
+        if path == files[2]:
+            raise OSError("gone")
+        return real(path, lumi_mask)
+    monkeypatch.setattr(overlay_pool, "certified_entries", flaky)
+
+    _make(tmp_path / "run", mask, {"qcd": ["a.root"]}, tmp_path / "cache")
+
+    assert load_pool(plan_dir(tmp_path / "run")).certified[2] == 0
+    assert "could not be read" in capsys.readouterr().out
+
+
+def test_the_counting_processes_count_like_this_one(zerobias_files, monkeypatch):
+    files, mask = zerobias_files
+    monkeypatch.setattr(overlay_pool, "COUNT_IN_PROCESSES", True)
+    monkeypatch.setattr(overlay_pool, "COUNT_BATCH", 2)
+    broken = files[0] + ".missing"
+
+    entries, failed = overlay_pool._count_all([*files, broken], overlay_pool.count_entries, 2)
+    certified, _ = overlay_pool._count_all(files, overlay_pool._CertifiedCounter(mask), 2)
+
+    assert entries == {path: 12 for path in files} and failed == [broken]
+    assert certified == {path: 9 for path in files}
+
+
 def test_a_plan_made_for_another_pool_is_refused(tmp_path, fake_pool_listing):
     _, mask = fake_pool_listing
-    prepare_plans(tmp_path / "run", "zb_test", mask, {"qcd": ["a.root"]})
+    _make(tmp_path / "run", mask, {"qcd": ["a.root"]}, tmp_path / "cache")
     with pytest.raises(SystemExit, match="new output directory"):
-        prepare_plans(tmp_path / "run", "other_pool", mask, {"qcd": ["a.root"]})
+        make_plans(tmp_path / "run", "other_pool", mask, {"qcd": ["a.root"]},
+                   cache_dir=tmp_path / "cache")
 
 
-def test_a_file_missing_from_the_plan_is_refused():
-    plan = build_sample_plan("qcd", ["a.root"], _pool(["zb_0", "zb_1"], "m"))
-    with pytest.raises(ValueError, match="not in the frozen pairing plan"):
-        plan.block_of("new.root")
+def test_processing_without_plans_is_refused(tmp_path, zerobias_files):
+    _, mask = zerobias_files
+    with pytest.raises(SystemExit, match="overlay-plan"):
+        require_plans(tmp_path / "run", "zb_test", mask, {"qcd": ["a.root"]})
+
+
+def test_a_file_missing_from_the_plan_is_refused(tmp_path, fake_pool_listing):
+    _, mask = fake_pool_listing
+    _make(tmp_path / "run", mask, {"qcd": ["a.root"]}, tmp_path / "cache")
+
+    require_plans(tmp_path / "run", "zb_test", mask, {"qcd": ["a.root"]})
+    with pytest.raises(SystemExit, match="not in the frozen pairing plan"):
+        require_plans(tmp_path / "run", "zb_test", mask, {"qcd": ["a.root", "new.root"]})
+
+
+def test_plans_of_the_old_file_block_scheme_are_refused(tmp_path):
+    directory = plan_dir(tmp_path / "run")
+    directory.mkdir(parents=True)
+    (directory / "pool.json").write_text(json.dumps(
+        {"name": "zb_test", "lumi_mask": "m", "lumi_mask_sha256": "", "seed": 1,
+         "files": ["zb_0"]}))
+    with pytest.raises(SystemExit, match="older version"):
+        load_pool(directory)
 
 
 # ── the in-file shuffle ───────────────────────────────────────────
@@ -203,11 +306,11 @@ def test_the_in_file_shuffle_is_a_seeded_permutation():
 
 @pytest.fixture
 def two_file_sample(zerobias_files):
-    """Sample 'qcd' with two MC files: three ZeroBias files (27 certified
-    events) per MC file."""
+    """Sample 'qcd' with two MC files of 27 entries: each owns 27 of the
+    pool's 54 certified events, i.e. three ZeroBias files' worth."""
     files, mask = zerobias_files
     pool = _pool(files, mask)
-    plan = build_sample_plan("qcd", ["mc_a.root", "mc_b.root"], pool)
+    plan = build_sample_plan("qcd", ["mc_a.root", "mc_b.root"], [27, 27], pool)
     return _picker(pool, {"qcd": plan}), pool
 
 
@@ -227,6 +330,22 @@ def test_two_mc_files_of_a_sample_share_no_partner(two_file_sample):
     assert not set(_event_numbers(a)) & set(_event_numbers(b))
 
 
+def test_a_zerobias_file_split_between_two_mc_files_gives_each_other_events(
+        zerobias_files):
+    files, mask = zerobias_files
+    pool = _pool(files, mask)
+    plan = build_sample_plan("qcd", ["mc_a.root", "mc_b.root"], [5, 10], pool)
+    picker = _picker(pool, {"qcd": plan})
+
+    a, _ = picker.pick("qcd", "mc_a.root", 0, 5)
+    b, _ = picker.pick("qcd", "mc_b.root", 0, 10)
+
+    first_file = _event_numbers(a)[0] // 1000
+    shared = [n for n in _event_numbers(b) if n // 1000 == first_file]
+    assert len(shared) == 4                    # the rest of mc_a's first file
+    assert not set(_event_numbers(a)) & set(_event_numbers(b))
+
+
 def test_chunking_does_not_change_any_pair(two_file_sample):
     picker, _ = two_file_sample
     whole, _ = picker.pick("qcd", "mc_a.root", 0, 20)
@@ -243,7 +362,7 @@ def test_events_inside_a_zerobias_file_are_shuffled(two_file_sample):
     assert len({n // 1000 for n in numbers}) == 1           # all from that one file
 
 
-def test_a_file_that_outgrows_its_block_reuses_and_says_so(two_file_sample):
+def test_a_file_that_outgrows_its_range_reuses_and_says_so(two_file_sample):
     picker, _ = two_file_sample
     partners, reused = picker.pick("qcd", "mc_a.root", 25, 30)
 
@@ -252,11 +371,19 @@ def test_a_file_that_outgrows_its_block_reuses_and_says_so(two_file_sample):
     assert _event_numbers(partners)[2:] == _event_numbers(first)   # wrapped around
 
 
+def test_a_pool_file_that_changed_since_the_plan_is_refused(zerobias_files):
+    files, mask = zerobias_files
+    pool = _pool(files, mask, certified=[8] * len(files))     # really 9 each
+    plan = build_sample_plan("qcd", ["mc_a.root"], [5], pool)
+    with pytest.raises(ValueError, match="changed since the plan was made"):
+        _picker(pool, {"qcd": plan}).pick("qcd", "mc_a.root", 0, 5)
+
+
 def test_the_picker_reloads_its_plans_after_pickling(tmp_path, fake_pool_listing):
     import pickle
 
     _, mask = fake_pool_listing
-    prepare_plans(tmp_path / "run", "zb_test", mask, {"qcd": ["mc_a.root"]})
+    _make(tmp_path / "run", mask, {"qcd": ["mc_a.root"]}, tmp_path / "cache")
     picker = ZeroBiasPicker(plan_dir(tmp_path / "run"), RECHITS)
     expected, _ = picker.pick("qcd", "mc_a.root", 0, 5)
 

@@ -21,6 +21,7 @@ built by `custom/` -- see [docs/derived-columns.md](docs/derived-columns.md).
 | [docs/configuration.md](docs/configuration.md) | every config file: the catalog, regions, selections, samples, derived plots, errors |
 | [docs/derived-columns.md](docs/derived-columns.md) | `custom/`: the LLP and cluster collections, `columns.yaml` |
 | [docs/mds-study.md](docs/mds-study.md) | the MDS cluster study: RPC modes, timing, the cluster populations, event display |
+| [docs/overlay.md](docs/overlay.md) | the ZeroBias overlay of the muon rechits: running it, checking a run, what the checks gave, its limits |
 | [docs/known-issues.md](docs/known-issues.md) | clustering memory on dense Cosmics events |
 | [docs/design-notes.md](docs/design-notes.md) | for readers of the code: which module does what, and why it is built this way |
 | [docs/histogram-renames.tsv](docs/histogram-renames.tsv) | old histogram name → new `region/cut/variable` name, per set |

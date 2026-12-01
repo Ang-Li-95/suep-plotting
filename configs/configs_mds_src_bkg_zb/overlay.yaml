@@ -14,7 +14,7 @@ mc_clean:
   genjet_pt: 10          # GeV
 add_zerobias: true
 zerobias:
-  pool: zerobias_2024    # datasets.yaml: eras C-I, 29,180 files
+  pool: zerobias_2024    # datasets.yaml: eras C-I, 31,280 files on 2026-11-24
   lumi_mask: lumimasks/Cert_Collisions2024_378981_386951_Golden.json
   # DataClean: drop the ZeroBias rechits within dR 0.4 of that event's own
   # jet_sel_foriso jets and muon_sel_foriso muons; 'false' keeps them all.

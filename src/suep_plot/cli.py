@@ -510,6 +510,72 @@ def submit(argv=None):
     return 0
 
 
+def overlay_plan(argv=None):
+    """Make a run's ZeroBias pairing plans (``suep-overlay-plan``)."""
+    parser = _parser(
+        "suep-overlay-plan", "Make the ZeroBias overlay's pairing plans of a run "
+        "directory, before suep-run or suep-submit: count the certified events of "
+        "every ZeroBias file and the entries of every MC file, and give each MC "
+        "file its own range of ZeroBias events.  Existing plans are kept.",
+        epilog="Examples:\n"
+               "  srun --partition=c --time=01:00:00 --cpus-per-task=16 --mem=16000 \\\n"
+               "      python -m suep_plot.cli overlay-plan -c configs/configs_mds_src_bkg_zb \\\n"
+               "      -o $SUEP_OUT/bkg_zb --workers 32\n"
+               "\nIt opens every file over xrootd: run it on a compute node.  The "
+               "counts are cached (--cache-dir), so a second run directory is quick.")
+    parser.add_argument("-c", "--config-dir", required=True,
+                        help="Config set with an overlay.yaml that adds ZeroBias")
+    parser.add_argument("-o", "--output-dir", required=True,
+                        help="The run directory the plans are for")
+    parser.add_argument("-s", "--samples", nargs="*", default=None,
+                        help="Plan only these samples (space- or comma-separated; "
+                             "default: every simulated sample)")
+    parser.add_argument("--file-range", default=None, metavar="START:END",
+                        help="Plan only files [START, END) of each sample (a test "
+                             "run); other files of it are then refused in this run")
+    parser.add_argument("--workers", type=int, default=16,
+                        help="Files opened at a time while counting")
+    parser.add_argument("--cache-dir", default=None,
+                        help="Where the event counts are cached (default: "
+                             "~/.cache/suep-plotting/overlay)")
+    args = parser.parse_args(argv)
+
+    _check_config_dir(args.config_dir)
+    file_range = _parse_file_range(args.file_range)
+
+    from .configset import load_config_set
+    from .inputs import file_specs, resolve_sample_files, select_samples
+    from .overlay_pool import make_plans, pool_definition
+    from .slurm import ensure_proxy
+
+    cs = load_config_set(args.config_dir)
+    if cs.overlay is None or cs.overlay.zerobias is None:
+        raise SystemExit(f"ERROR: {args.config_dir} adds no ZeroBias (overlay.yaml "
+                         "add_zerobias): there is nothing to plan")
+    source = cs.overlay.zerobias
+    samples = {name: cfg for name, cfg in select_samples(cs.samples, args.samples).items()
+               if not cfg.get("is_data", False)}
+    specs = [s for cfg in samples.values() for s in file_specs(cfg)]
+    specs += file_specs(pool_definition(source.pool))
+    if any("://" in s for s in specs):
+        ensure_proxy(need_seconds=3600)
+
+    print("Resolving sample files...")
+    sample_files = {}
+    for name, cfg in samples.items():
+        files = resolve_sample_files(cfg)
+        if file_range is not None:
+            files = files[file_range[0]:file_range[1]]
+        if not files:
+            print(f"  WARNING: sample '{name}' has no files, skipping")
+            continue
+        print(f"  {name}: {len(files)} file(s)")
+        sample_files[name] = files
+    make_plans(args.output_dir, source.pool, source.lumi_mask, sample_files,
+               workers=args.workers, cache_dir=args.cache_dir)
+    return 0
+
+
 def config(argv=None):
     """Inspect and check config sets (``suep-config show|check|fields``)."""
     from .configtool import main as config_main
@@ -517,7 +583,7 @@ def config(argv=None):
 
 
 _COMMANDS = {"run": run, "plot": plot, "submit": submit, "status": status,
-             "reweight": reweight, "config": config}
+             "reweight": reweight, "config": config, "overlay-plan": overlay_plan}
 
 
 def main(argv=None):
@@ -526,7 +592,7 @@ def main(argv=None):
     if not argv or argv[0] in ("-h", "--help"):
         print(f"usage: python -m suep_plot.cli {{{','.join(_COMMANDS)}}} [options]")
         print("       (or the console scripts suep-run / suep-plot / suep-submit / "
-              "suep-status / suep-reweight / suep-config)")
+              "suep-status / suep-reweight / suep-config / suep-overlay-plan)")
         print("each command takes -h")
         return 0 if argv and argv[0] in ("-h", "--help") else 2
     if argv[0] == "--version":

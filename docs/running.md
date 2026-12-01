@@ -211,15 +211,17 @@ A run directory knows what made it (`run_info.json`, `slurm/`), so it is the
 thing to keep; figures can always be redrawn from it.
 
 A set with a ZeroBias overlay (`overlay.yaml` with `add_zerobias: true`) also
-writes `overlay/` into the run directory before anything is processed:
-`pool.json` (the ZeroBias files, the run's seed, the lumi mask) and one
-`<sample>.json` per simulated sample (which ZeroBias files each MC file draws
-from). They fix every pairing: `suep-submit` makes them and the array tasks
-only read them, so resubmitted tasks get the same partners; a direct
-`suep-run` makes them if they are missing. They are never remade, and an MC
-file not in its sample's plan is refused -- a dataset that grew since needs a
-new output directory, which also draws a new seed and so new pairs. Listing
-the pool (~29k files) takes a minute or two the first time.
+needs `overlay/` in the run directory before anything is processed, made by
+`suep-overlay-plan` on a compute node
+([overlay.md](overlay.md#running-an-overlay-set)): `pool.json` (the ZeroBias
+files with their certified events, the run's seed, the lumi mask) and one
+`<sample>.json` per simulated sample (each MC file's entries and its range of
+ZeroBias events). They fix every pairing: `suep-run`, `suep-submit` and the
+array tasks only read them, so resubmitted tasks get the same partners, and
+without them they stop. They are never remade, and an MC file not in its
+sample's plan is refused -- a dataset that grew since needs a new output
+directory, which also draws a new seed and so new pairs. How to check an
+overlay run: [overlay.md](overlay.md#checking-an-overlay).
 
 ---
 
