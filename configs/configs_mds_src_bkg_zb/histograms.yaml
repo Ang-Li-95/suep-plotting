@@ -13,3 +13,10 @@ _extends: ../configs_mds_src_bkg
 # The cutflow still counts reused partners (overlay_zb_reused).
 regions:
   all: null
+
+# Only events passing one of the three triggers are processed: the others are
+# dropped as they are read, before the overlay and the clustering (~8% of the
+# background events pass).  Every region applies this on top of its own cuts.
+# The cutflow's 'total' still counts every event, 'prefilter' the kept ones,
+# and every other row counts among the kept ones only.
+prefilter: [trig_met, trig_csc, trig_dt]

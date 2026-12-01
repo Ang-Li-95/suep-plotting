@@ -71,6 +71,31 @@ def selection_mask(selection, events):
         raise
 
 
+def prefilter_mask(names, sel_defs: dict, events) -> np.ndarray:
+    """The OR of the event-level selections *names*, on events as read.
+
+    This is ``prefilter:`` of histograms.yaml: it runs before the overlay and
+    the derived columns, so its selections can read stored branches only
+    (trigger bits).  An object-level mask or a failing expression is fatal.
+    """
+    keep = np.zeros(len(events), dtype=bool)
+    for name in names:
+        try:
+            mask = selection_mask(sel_defs[name], events)
+        except Exception as e:  # noqa: BLE001 - re-raised, explained
+            raise FillError(f"prefilter selection '{name}' "
+                            f"({sel_defs[name].expression!r}) does not evaluate on "
+                            "the events as read (before the overlay and the derived "
+                            f"columns): {type(e).__name__}: {e}") from e
+        if is_jagged(mask):
+            raise FillError(f"prefilter selection '{name}' is per object; "
+                            "a prefilter keeps or drops whole events")
+        if isinstance(mask, ak.Array):
+            mask = ak.fill_none(mask, False)
+        keep |= np.asarray(mask, dtype=bool)
+    return keep
+
+
 def is_jagged(arr) -> bool:
     """One entry per object (a jagged array) rather than one per event."""
     return isinstance(arr, ak.Array) and arr.ndim > 1

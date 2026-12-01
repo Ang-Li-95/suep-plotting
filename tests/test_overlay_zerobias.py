@@ -323,6 +323,25 @@ def test_partners_are_certified_and_never_repeated_within_a_file(two_file_sample
     assert all(int(lumi) <= 3 for lumi in partners.luminosityBlock)   # certified
 
 
+def test_filtered_entries_get_the_partners_they_have_unfiltered(two_file_sample):
+    """A prefilter drops events before the overlay: the kept ones keep their
+    partners, because a partner follows from the MC entry number."""
+    picker, _ = two_file_sample
+    whole, _ = picker.pick("qcd", "mc_a.root", 0, 27)
+    kept = np.array([2, 5, 6, 20])
+    some, reused = picker.pick("qcd", "mc_a.root", 0, 27, entries=kept)
+    assert _event_numbers(some) == [_event_numbers(whole)[i] for i in kept]
+    assert len(reused) == 4
+
+
+def test_no_entries_left_gives_no_partners_with_every_field(two_file_sample):
+    picker, _ = two_file_sample
+    whole, _ = picker.pick("qcd", "mc_a.root", 0, 3)
+    none, reused = picker.pick("qcd", "mc_a.root", 0, 27, entries=np.array([], int))
+    assert len(none) == 0 and len(reused) == 0
+    assert set(none.fields) == set(whole.fields)
+
+
 def test_two_mc_files_of_a_sample_share_no_partner(two_file_sample):
     picker, _ = two_file_sample
     a, _ = picker.pick("qcd", "mc_a.root", 0, 27)

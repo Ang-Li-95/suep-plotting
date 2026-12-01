@@ -30,7 +30,8 @@ from .checks import check_expressions, static_errors
 from .config import fill_sources
 from .configset import load_config_set
 from .corrections import apply_corrections, build_correctors, correction_weights
-from .fill import build_histograms, fill_histograms, prepare_events, selection_mask
+from .fill import (build_histograms, fill_histograms, prefilter_mask, prepare_events,
+                   selection_mask)
 from .inputs import file_specs, lumi_mask_path, resolve_sample_files, select_samples
 from .overlay import overlay_for_run
 from .overlay_pool import pool_definition, require_plans
@@ -64,7 +65,7 @@ class SuepProcessor(processor.ProcessorABC):
     """Fill YAML-defined histograms for one sample chunk."""
 
     def __init__(self, hist_defs, sel_defs, correctors, sample_defs, derive_fn=None,
-                 reweighters=None, settings=None, overlay=None):
+                 reweighters=None, settings=None, overlay=None, prefilter=()):
         self.hist_defs = hist_defs
         self.sel_defs = sel_defs
         self.correctors = correctors
@@ -76,6 +77,10 @@ class SuepProcessor(processor.ProcessorABC):
         self.settings = settings
         # The set's overlay.Overlay (overlay.yaml), or None.
         self.overlay = overlay
+        # histograms.yaml 'prefilter': event selections, OR-ed.  Only events
+        # passing it are processed, so every region applies it on top of its
+        # own cuts.
+        self.prefilter = tuple(prefilter)
 
     def process(self, events):
         dataset = events.metadata["dataset"]
@@ -90,11 +95,30 @@ class SuepProcessor(processor.ProcessorABC):
             events = events[self._lumi_mask(cfg["lumi_mask"])(
                 events.run, events.luminosityBlock)]
 
+        # Every event read (after the lumi mask) counts in sumw, nevents and
+        # the cutflow's 'total', whether or not the prefilter keeps it.
+        n_total = len(events)
+        sumw = 0.0 if is_data else float(ak.sum(events.genWeight))
+        meta = events.metadata
+        overlaid = self.overlay is not None and not is_data
+        # The MC entry number of each event: what its ZeroBias partner follows from.
+        entries = np.arange(meta["entrystart"], meta["entrystop"]) if overlaid else None
+
+        # The prefilter, before the overlay and the clustering: an event no
+        # histogram can use costs nothing more.
+        if self.prefilter:
+            keep = prefilter_mask(self.prefilter, self.sel_defs, events)
+            events = events[keep]
+            if entries is not None:
+                entries = entries[keep]
+
         # The muon rechits are rebuilt before anything is derived from them.
-        if self.overlay is not None and not is_data:
-            meta = events.metadata
+        # The ZeroBias partner of an event follows from its MC entry number,
+        # so the prefilter does not change the pairs.
+        if overlaid:
             events = self.overlay.apply(events, dataset, meta["filename"],
-                                        meta["entrystart"], meta["entrystop"])
+                                        meta["entrystart"], meta["entrystop"],
+                                        entries=entries)
 
         events = prepare_events(events, self.derive_fn, self.settings,
                                 self.sel_defs, dataset)
@@ -128,17 +152,24 @@ class SuepProcessor(processor.ProcessorABC):
                                     named_weights=named_weights, layout=layout)
 
         cutflow = self._cutflow(events, sel_cache, wvec, n)
+        if self.prefilter:
+            # 'total' is every event read; 'prefilter' the ones kept.  Every
+            # other row counts among the kept events only.  The weighted
+            # 'total' is the genWeight sum: corrections and reweights are
+            # only evaluated on the kept events.
+            total_wtd = float(n_total) if is_data else sumw
+            cutflow = {"total": {"raw": int(n_total), "wtd": total_wtd},
+                       "prefilter": cutflow.pop("total"), **cutflow}
         if cfg.get("lumi_mask"):
             # what the lumi mask removed: 'read' before it, 'total' after
             cutflow = {"read": {"raw": int(n_read), "wtd": float(n_read)}, **cutflow}
         if "overlay" in events.fields:
             cutflow["overlay_zb_reused"] = self._reused_partners(events, wvec)
 
-        sumw = 0.0 if is_data else float(ak.sum(events.genWeight))
         return {
             "histograms": histograms,
             "sumw": {dataset: sumw},
-            "nevents": {dataset: n},
+            "nevents": {dataset: n_total},
             "cutflow": {dataset: cutflow},
             # Sets, because coffea accumulates them by union across chunks.
             "layout": {"object": {k for k, v in layout.items() if v},
@@ -346,7 +377,11 @@ def run_all(
     _require_overlay_plans(cs, output_dir, todo)
     overlay = overlay_for_run(cs, output_dir)
     proc = SuepProcessor(hist_defs, sel_defs, correctors, sample_defs, derive_fn,
-                         reweighters, settings, overlay=overlay)
+                         reweighters, settings, overlay=overlay,
+                         prefilter=cs.prefilter)
+    if cs.prefilter:
+        print(f"Prefilter: only events passing {' or '.join(cs.prefilter)} are "
+              "processed (histograms.yaml)")
 
     # Every expression on the first file of every sample, before any of them
     # is processed: a failure is fatal in the fill, so better all at once now.
@@ -355,7 +390,7 @@ def run_all(
         problems += [f"  [{name}] {p}" for p in check_expressions(
             files, tree, hist_defs, sel_defs, corr_defs, derive_fn, reweighters,
             settings, sample=name, is_data=cfg.get("is_data", False),
-            group=cfg.get("group", ""), overlay=overlay)]
+            group=cfg.get("group", ""), overlay=overlay, prefilter=cs.prefilter)]
     if problems:
         raise SystemExit("ERROR: config expressions that do not work (checked on "
                          "the first events of each sample's first file):\n"

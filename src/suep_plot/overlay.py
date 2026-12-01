@@ -95,14 +95,20 @@ class Overlay:
         self.derive_fn = derive_fn
         self.settings = settings
 
-    def apply(self, events, sample: str, mc_file: str, entry_start: int, entry_stop: int):
-        """Rebuild the rechits of MC entries [entry_start, entry_stop) of *mc_file*."""
+    def apply(self, events, sample: str, mc_file: str, entry_start: int,
+              entry_stop: int, entries=None):
+        """Rebuild the rechits of MC entries [entry_start, entry_stop) of *mc_file*.
+
+        *entries* (the MC entry numbers of *events*) replaces the range when
+        the chunk was filtered before the overlay; see ZeroBiasPicker.pick.
+        """
         events = clean_mc(events, self.config.mc_clean)
         source = self.config.zerobias
         if source is None:
             return events
 
-        partners, reused = self.picker.pick(sample, mc_file, entry_start, entry_stop)
+        partners, reused = self.picker.pick(sample, mc_file, entry_start, entry_stop,
+                                            entries=entries)
         if len(partners) != len(events):
             raise ValueError(f"overlay: {len(partners)} ZeroBias events for "
                              f"{len(events)} simulated ones ({mc_file})")

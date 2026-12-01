@@ -196,7 +196,7 @@ def config_warnings(config_dir: str | Path) -> list[str]:
 def check_expressions(files, tree, hist_defs, sel_defs, corr_defs, derive_fn=None,
                       reweighters=None, settings=None, sample: str = "?",
                       is_data: bool = False, group: str = "",
-                      overlay=None) -> list[str]:
+                      overlay=None, prefilter=()) -> list[str]:
     """Evaluate every expression on the first events of *files*; return the failures.
 
     Each histogram's and selection's expression must evaluate, and an explicit
@@ -207,7 +207,8 @@ def check_expressions(files, tree, hist_defs, sel_defs, corr_defs, derive_fn=Non
     ``mc_only`` histograms nor the corrections, and of the corrections and
     reweights the ones whose ``apply_to`` / ``samples`` cover it (*group*).
     *overlay* is the run's :class:`overlay.Overlay`, applied to simulated
-    samples as the processor does.
+    samples as the processor does.  *prefilter* (histograms.yaml) is
+    evaluated on the events as read, where the processor applies it.
     """
     from .fill import (is_jagged, object_selection_on_event_histogram,
                        object_selection_over_other_collection, same_object_counts)
@@ -218,6 +219,12 @@ def check_expressions(files, tree, hist_defs, sel_defs, corr_defs, derive_fn=Non
         events = open_events(files[0], tree)
     except Exception as e:  # noqa: BLE001 - reported
         return [f"cannot open {files[0]}: {type(e).__name__}: {e}"]
+    if prefilter:
+        from .fill import prefilter_mask
+        try:
+            prefilter_mask(prefilter, sel_defs, events)
+        except Exception as e:  # noqa: BLE001 - reported
+            return [str(e)]
     if overlay is not None and not is_data:
         try:
             events = overlay.apply(events, sample, files[0], 0, len(events))

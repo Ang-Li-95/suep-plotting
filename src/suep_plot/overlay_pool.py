@@ -465,8 +465,14 @@ class ZeroBiasPicker:
         state["_lumi_mask"] = None       # coffea's LumiMask is rebuilt per worker
         return state
 
-    def pick(self, sample: str, mc_file: str, entry_start: int, entry_stop: int):
+    def pick(self, sample: str, mc_file: str, entry_start: int = 0,
+             entry_stop: int = 0, entries=None):
         """ZeroBias partners of MC entries [entry_start, entry_stop) of *mc_file*.
+
+        *entries*, when given, replaces the range: the MC entry numbers of the
+        events to pair, in order (what is left of a chunk after a pre-filter).
+        An event's partner depends only on its entry number, so a filtered
+        event gets the same partner as without the filter.
 
         Returns the partner events (``run``, ``luminosityBlock``, ``event`` and
         the collections) in MC entry order, and per event whether its partner
@@ -476,7 +482,15 @@ class ZeroBiasPicker:
         start, length = plan.range_of(mc_file)
         if length == 0:
             raise ValueError(f"overlay: no ZeroBias event is assigned to {mc_file}")
-        j = np.arange(entry_start, entry_stop)
+        if entries is None:
+            j = np.arange(entry_start, entry_stop)
+        else:
+            j = np.asarray(entries, dtype=np.int64)
+        if not len(j):
+            # Nothing to pair, but the caller still needs the partners' fields:
+            # read the file's first partner and keep none of it.
+            partners, _ = self.pick(sample, mc_file, 0, 1)
+            return partners[:0], np.zeros(0, dtype=bool)
         reused = j >= length
         positions = start + j % length
 

@@ -584,7 +584,7 @@ def load_histogram_defs(path: str, variables: dict | None = None) -> dict:
     if variables is None:
         variables = load_variables(Path(path).parent)
     raw = load_config_file(path, normalize=normalize_hist_file)
-    stray = [k for k in raw if k != "regions"]
+    stray = [k for k in raw if k not in ("regions", "prefilter")]
     if stray:
         shown = ", ".join(map(str, stray[:5])) + (" ..." if len(stray) > 5 else "")
         raise ConfigError(
@@ -594,6 +594,23 @@ def load_histogram_defs(path: str, variables: dict | None = None) -> dict:
             "'objects.<cut>.vars' for a per-object one -- with its expression "
             "and binning in variables.yaml (see docs/configuration.md)")
     return expand_regions(raw.get("regions"), variables, path)
+
+
+def load_prefilter(path) -> tuple[str, ...]:
+    """``prefilter:`` of a set's histograms.yaml: event selections, OR-ed.
+
+    Only the events passing at least one of them are processed: the others
+    are dropped right after they are read, before the overlay and the derived
+    columns, so every region sees the prefilter on top of its own cuts.
+    Empty (the default) keeps every event.
+    """
+    raw = load_config_file(path, normalize=normalize_hist_file).get("prefilter")
+    if raw is None:
+        return ()
+    if not isinstance(raw, list) or not all(isinstance(n, str) for n in raw):
+        raise ConfigError(f"ERROR in {path}: 'prefilter' is a list of selection "
+                          f"names (OR-ed), got {raw!r}")
+    return tuple(raw)
 
 
 # ── selections ────────────────────────────────────────────────────
