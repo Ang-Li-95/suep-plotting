@@ -1,0 +1,24 @@
+# ── Prompt-object selections ──────────────────────────────────────
+# This set fills a short list of event-level quantities and does not cluster,
+# so it carries no cluster selections.
+#
+# muon_sel_foriso and jet_sel_foriso are copied verbatim from
+# ../configs_mds_objects (the same as in every MDS set), so the jet and
+# muon counts here overlay with the other studies.  Keep them in step if those
+# are retuned.
+#
+# Every mask below is also attached to events as a column of its own name, so
+# histograms.yaml counts one with `ak.sum(events.<name>, axis=1)` instead of
+# repeating the cut.
+
+muon_sel_foriso:
+  level: object
+  collection: Muon
+  label: 'muon $p_T > 10$ GeV, $|\eta| < 2.4$, loose ID'
+  expression: "(events.Muon.pt > 10) & (abs(events.Muon.eta) < 2.4) & events.Muon.looseId"
+
+jet_sel_foriso:
+  level: object
+  collection: Jet
+  label: 'jet $p_T > 20$ GeV, $|\eta| < 2.4$, tight lepton-veto ID'
+  expression: "(events.Jet.pt > 20) & (abs(events.Jet.eta) < 2.4) & (events.Jet.neHEF < 0.8) & (events.Jet.chHEF > 0.1) & events.Jet.tightLepVetoId"

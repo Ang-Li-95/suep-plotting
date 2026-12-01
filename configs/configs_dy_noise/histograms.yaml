@@ -1,0 +1,74 @@
+# ── Jets, MET and muon-detector occupancy across the three DY scenarios ──
+#
+# The three samples share their GEN-SIM events, so every difference below is
+# the pileup/noise layer and nothing else:
+#
+#   nonoise   hard process only -- no pileup, muon digi noise off
+#   premix    simulated pileup + simulated noise (the official recipe)
+#   zerobias  real ZeroBias 2024 digis overlaid instead
+#
+# Jets and MET say whether the calorimeter/tracker pileup looks right; the
+# rechit counts say whether the muon-system noise does, which is what the MDS
+# analysis is built on.
+#
+# The variables (expression, binning, title) are in this set's variables.yaml
+# and the global catalog.  Binning on puppi_met and n_jet_sel_foriso follows
+# ../configs_mds_objects so these overlay with the other studies.
+
+regions:
+  # ── PUPPI MET after JERC ────────────────────────────────────────
+  met:
+    label: PUPPI MET
+    evt_vars:
+      - puppi_met
+      # A tighter window than puppi_met: pileup moves the bulk of the MET
+      # distribution, not its tail, and 0-200 GeV in 2 GeV bins is where
+      # that shows.
+      - {name: puppi_met_zoom, var: puppi_met, bins: [100, 0, 200], log_y: false}
+      - puppi_met_phi
+
+  # ── Jets after JERC ─────────────────────────────────────────────
+  jets:
+    label: jets
+    evt_vars:
+      - {name: n_jet_sel_foriso, var: n_jet_sel_foriso_mask}
+      - lead_jet_pt
+      - n_muon_sel_foriso
+    objects:
+      all:
+        vars: [jet_pt, jet_eta]
+
+  # ── Muon-detector occupancy ─────────────────────────────────────
+  occupancy:
+    label: muon rechit occupancy
+    evt_vars:
+      - n_csc_rechits
+      - n_dt_rechits
+      - n_rpc_rechits
+      # Low-occupancy zoom: the no-pileup sample sits in the first few bins
+      # of the histograms above, where the wide range cannot separate the
+      # three.
+      - {name: n_csc_rechits_zoom, var: n_csc_rechits, bins: [60, 0, 120], log_y: false}
+      - {name: n_dt_rechits_zoom, var: n_dt_rechits, bins: [60, 0, 240], log_y: false}
+      - {name: n_rpc_rechits_zoom, var: n_rpc_rechits, bins: [50, 0, 50], log_y: false}
+
+  # ── Pileup and the leading vertex ───────────────────────────────
+  vertex:
+    label: vertices
+    evt_vars: [pv_npvs, pv_npvs_good, pv_z, pileup_ntrueint,
+               pv_ndof, pv_score, pv_chi2]
+
+  # ── Muon rechit calibration-sensitive quantities ────────────────
+  rechits:
+    label: muon rechits
+    objects:
+      csc:
+        label: CSC
+        vars: [csc_rechit_tpeak, csc_rechit_twire, csc_rechit_e,
+               csc_rechit_nstrips, csc_rechit_station]
+      dt:
+        label: DT
+        vars: [dt_rechit_station, dt_rechit_wheel, dt_rechit_superlayer]
+      rpc:
+        label: RPC
+        vars: [rpc_rechit_bx]

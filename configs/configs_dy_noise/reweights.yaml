@@ -1,0 +1,2 @@
+# No reweighting: the three scenarios are compared as generated, and they
+# share their GEN-SIM events, so any weighting would cancel.

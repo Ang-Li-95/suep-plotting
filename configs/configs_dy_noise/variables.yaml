@@ -1,0 +1,160 @@
+# Variables of the DY noise / pileup study, merged over the global catalog
+# (../../variables.yaml).  puppi_met, puppi_met_phi, jet_eta,
+# n_muon_sel_foriso and n_jet_sel_foriso_mask come from there unchanged.
+
+# This study looks at the bulk of the jet spectrum, not its tail.
+jet_pt: {bins: [60, 0, 300]}
+
+# ak.max returns None for an empty list, so mask_identity=False gives the
+# sentinel instead and the fill stays one-entry-per-event.  Events with no jet
+# land at -1, below the axis, and are dropped by the histogram rather than
+# silently becoming a zero-pT jet.
+lead_jet_pt:
+  expression: "ak.fill_none(ak.max(events.Jet.pt, axis=1, mask_identity=False), -1)"
+  bins: [60, 0, 300]
+  label: 'leading jet $p_T$ [GeV]'
+  log_y: true
+
+# ── Muon-detector occupancy ───────────────────────────────────────
+# Raw rechit counts, no clustering: this is the quantity the noise/pileup
+# modelling comparison is about, and it is what the MDS cluster finder sees as
+# its input.  Upper edges are set from the 5-event smoke test, where the
+# zerobias overlay gave ~70 CSC, ~92 DT and ~20 RPC rechits per event against
+# ~29 / ~10 / ~4 with no pileup at all.
+n_csc_rechits:
+  expression: "ak.num(events.cscRechits)"
+  bins: [60, 0, 600]
+  label: '$N_{\mathrm{CSC\ rechits}}$'
+  log_y: true
+
+n_dt_rechits:
+  expression: "ak.num(events.dtRecHits)"
+  bins: [60, 0, 600]
+  label: '$N_{\mathrm{DT\ rechits}}$'
+  log_y: true
+
+n_rpc_rechits:
+  expression: "ak.num(events.rpcRecHits)"
+  bins: [50, 0, 200]
+  label: '$N_{\mathrm{RPC\ rechits}}$'
+  log_y: true
+
+# ── Pileup: how much of it is actually there ──────────────────────
+# The jet and MET differences between premix and the data overlay are large,
+# and the first thing to rule out is simply a different amount of pileup.
+# PV_npvs is what was reconstructed; Pileup_nTrueInt is the MC truth, which
+# exists only where the pileup is simulated -- the zerobias sample has
+# MergePileupInfo=False and no MC pileup truth at all, so it should sit at 0
+# there and that is expected, not a bug.
+pv_npvs:
+  expression: "events.PV.npvs"
+  bins: [80, -0.5, 79.5]
+  label: '$N_{\mathrm{PV}}$'
+
+pv_npvs_good:
+  expression: "events.PV.npvsGood"
+  bins: [80, -0.5, 79.5]
+  label: '$N_{\mathrm{PV}}$ (good)'
+
+# The overlaid data carries the beam position of the run it was taken from,
+# while the MC vertex is thrown from the simulated beamspot.  If those two do
+# not coincide, PUPPI and CHS associate pileup to the wrong vertex and both
+# MET and the jet count inflate -- so the z distribution matters as much as
+# the count.
+pv_z:
+  expression: "events.PV.z"
+  bins: [60, -15, 15]
+  label: 'PV $z$ [cm]'
+
+pileup_ntrueint:
+  expression: "events.Pileup.nTrueInt"
+  mc_only: true
+  bins: [80, -0.5, 79.5]
+  label: 'true $N_{\mathrm{PU}}$ (MC truth)'
+
+# ── Leading-vertex quality: is the MC vertex itself degraded? ──────
+# PV_* in NanoAOD describe the leading (highest sum-pT^2) vertex, which for
+# DY->2mu is the hard-scatter vertex -- i.e. the MC part of the overlay.
+#
+# This separates two causes of the good-vertex deficit in the zerobias sample:
+# if the leading vertex has the same ndof as in premix, the merge is not
+# corrupting MC clusters and only the data-derived pileup vertices are poor
+# (a data/MC conditions problem -- alignment, bad channels, gains); if the
+# leading vertex is degraded too, the merging itself is damaging clusters.
+pv_ndof:
+  expression: "events.PV.ndof"
+  bins: [60, 0, 300]
+  label: 'leading PV $n_{\mathrm{dof}}$'
+
+pv_score:
+  expression: "events.PV.score"
+  bins: [60, 0, 6000]
+  label: 'leading PV score ($\sum p_T^2$)'
+  log_y: true
+
+# PV_chi2 is the *reduced* chi2, i.e. O(1) -- binned 0-300 as it first was, every
+# event landed in the first bin and the histogram said nothing.
+pv_chi2:
+  expression: "events.PV.chi2"
+  bins: [50, 0, 5]
+  label: 'leading PV reduced $\chi^2$'
+
+# ── Muon rechit calibration-sensitive quantities ──────────────────
+# The tracker showed that data hits reconstructed under MC conditions come out
+# degraded.  The same question applies to the muon chambers, and these are the
+# quantities that would show it: CSC rechit times and charge come from the CSC
+# gains / pedestals / noise-matrix / timing conditions, and RPC BX from the
+# RPC timing and cabling.
+#
+# Read them against zerobias_2024C_ctrl, which is the same data reconstructed
+# with data conditions.  Overlay vs control is the conditions effect; either
+# against premix is the MC-modelling question.
+csc_rechit_tpeak:
+  expression: "events.cscRechits.Tpeak"
+  bins: [70, -100, 250]
+  label: 'CSC rechit strip $t_{\mathrm{peak}}$ [ns]'
+
+csc_rechit_twire:
+  expression: "events.cscRechits.Twire"
+  bins: [70, -100, 250]
+  label: 'CSC rechit wire time [ns]'
+
+csc_rechit_e:
+  expression: "events.cscRechits.E"
+  bins: [60, 0, 6000]
+  label: 'CSC rechit charge [ADC]'
+  log_y: true
+
+csc_rechit_nstrips:
+  expression: "events.cscRechits.NStrips"
+  bins: [8, -0.5, 7.5]
+  label: 'CSC rechit $N_{\mathrm{strips}}$'
+
+csc_rechit_station:
+  expression: "events.cscRechits.Station"
+  bins: [5, -0.5, 4.5]
+  label: 'CSC rechit station'
+
+rpc_rechit_bx:
+  expression: "events.rpcRecHits.Bx"
+  bins: [13, -6.5, 6.5]
+  label: 'RPC rechit BX'
+  log_y: true
+
+# DT rechits carry no time or drift distance in MDSNano, so the occupancy
+# pattern across the chambers is the available handle: a conditions problem
+# that manufactured or removed hits would not do so uniformly.
+dt_rechit_station:
+  expression: "events.dtRecHits.Station"
+  bins: [5, -0.5, 4.5]
+  label: 'DT rechit station'
+
+dt_rechit_wheel:
+  expression: "events.dtRecHits.Wheel"
+  bins: [5, -2.5, 2.5]
+  label: 'DT rechit wheel'
+
+dt_rechit_superlayer:
+  expression: "events.dtRecHits.SuperLayer"
+  bins: [5, -0.5, 4.5]
+  label: 'DT rechit superlayer'

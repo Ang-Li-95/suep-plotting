@@ -1,0 +1,19 @@
+# ── derive() settings for the DY noise/pileup modelling study ─────
+# Two steps only:
+#
+#   jerc      JEC on events.Jet plus the Type-1 PuppiMET rebuilt from
+#             RawPuppiMET, and JER smearing on MC.  This is what makes the jet
+#             and MET histograms post-JERC quantities.
+#   jet_id    events.Jet.tightLepVetoId, which jet_sel_foriso needs (2024
+#             NanoAOD no longer stores Jet_jetId).
+#
+# Deliberately NOT `clusters`.  This study compares raw detector occupancy
+# across three pileup/noise scenarios, and the zerobias sample carries a real
+# ZeroBias overlay -- an order of magnitude more DT rechits per event than the
+# no-pileup one.  DBSCAN memory and time scale as N^2 per event
+# (docs/known-issues.md), so clustering here would cost far more than the
+# rechit counts below, which are what the comparison actually needs.
+parameters:
+  jerc: true
+
+steps: [jerc, jet_id]

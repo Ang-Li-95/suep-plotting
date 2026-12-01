@@ -1,0 +1,3 @@
+# No scale factors: this is a shape comparison between three samples that
+# share their generator events, and no MC/data agreement is being claimed.
+# Empty is valid -- see docs/configuration.md.

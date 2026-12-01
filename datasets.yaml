@@ -164,6 +164,61 @@ suep_mMed125_mDark2:
   color: tab:blue
   group: signal
 
+# ── DY 2024 noise / pileup modelling study ────────────────────────
+# Three MDSNano samples produced by ../Generation/DYNoiseStudy from ONE shared
+# set of GEN-SIM events, so every difference between them is the pileup/noise
+# layer and nothing else.  group: signal (not background) so they draw as
+# overlaid step curves rather than stacking -- this is a shape comparison, and
+# the three are the same events three times over, not three processes.
+# xs is nominal: with shared generator events any cross-section weighting
+# cancels, so plot these with --normalize rather than --lumi.
+dy_noise_nonoise:
+  files:
+  - root://eos.grid.vbc.ac.at//eos/vbc/experiments/cms/store/user/lian/DYNoiseStudy/MDSnano/nonoise
+  tree: Events
+  is_data: false
+  xs: 1.0
+  label: no PU, no muon noise
+  color: tab:blue
+  group: signal
+dy_noise_premix:
+  files:
+  - root://eos.grid.vbc.ac.at//eos/vbc/experiments/cms/store/user/lian/DYNoiseStudy/MDSnano/premix
+  tree: Events
+  is_data: false
+  xs: 1.0
+  label: premix (simulated PU + noise)
+  color: tab:orange
+  group: signal
+dy_noise_zerobias:
+  files:
+  - root://eos.grid.vbc.ac.at//eos/vbc/experiments/cms/store/user/lian/DYNoiseStudy/MDSnano/zerobias
+  tree: Events
+  is_data: false
+  xs: 1.0
+  label: ZeroBias 2024 overlay (data)
+  color: black
+  group: signal
+
+# Control for the DY noise study: the SAME ZeroBias 2024C data, but
+# reconstructed as data with data conditions, rather than overlaid into an MC
+# job running MC tracker/muon conditions.  Comparing this with
+# dy_noise_zerobias is what separates a real MC-vs-data noise difference from
+# a data/MC conditions artifact in the overlay.  A handful of files is plenty:
+# these are rechit occupancies, not a rate measurement.
+zerobias_2024C_ctrl:
+  files:
+  - root://eos.grid.vbc.ac.at//eos/vbc/experiments/cms/store/user/lian/MDSnano/ZeroBias/MDSnano_Run2024C-2024CDEReprocessing-v1/260810_140025/0000/EXO-RunIII2024NanoAODv15-data_1-100.root
+  - root://eos.grid.vbc.ac.at//eos/vbc/experiments/cms/store/user/lian/MDSnano/ZeroBias/MDSnano_Run2024C-2024CDEReprocessing-v1/260810_140025/0000/EXO-RunIII2024NanoAODv15-data_1-101.root
+  - root://eos.grid.vbc.ac.at//eos/vbc/experiments/cms/store/user/lian/MDSnano/ZeroBias/MDSnano_Run2024C-2024CDEReprocessing-v1/260810_140025/0000/EXO-RunIII2024NanoAODv15-data_1-102.root
+  - root://eos.grid.vbc.ac.at//eos/vbc/experiments/cms/store/user/lian/MDSnano/ZeroBias/MDSnano_Run2024C-2024CDEReprocessing-v1/260810_140025/0000/EXO-RunIII2024NanoAODv15-data_1-103.root
+  tree: Events
+  is_data: true
+  xs: 1.0
+  label: ZeroBias 2024C (data reco)
+  color: tab:green
+  group: signal
+
 # The ZeroBias pool of the muon-rechit overlay (overlay.yaml, e.g.
 # configs_mds_src_bkg_zb): every 2024 era, C to I.  Era C is the Oct 2026
 # production only -- the Aug one (260810_140025, the zerobias_2024C sample

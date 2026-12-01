@@ -1,0 +1,23 @@
+# ── The three DY 2024 noise/pileup scenarios ──────────────────────
+# Produced by ../../../Generation/DYNoiseStudy from one shared set of GEN-SIM
+# events; see that tree's README for how each is made.  Listed here in the
+# order they should be read, least detector activity first:
+#
+#   nonoise   hard process only -- no pileup, muon digi noise off
+#   premix    simulated pileup + simulated noise (the official recipe, and the
+#             reference the other two are compared against)
+#   zerobias  real ZeroBias 2024 digis overlaid instead of simulated pileup
+#
+# All three carry group: signal from the registry so they overlay as step
+# curves.  Plot with --normalize: they are the same generator events three
+# times over, so absolute yields carry no information and only the shapes do.
+_registry: ../../datasets.yaml
+
+dy_noise_nonoise:
+dy_noise_premix:
+dy_noise_zerobias:
+
+# The conditions control: same ZeroBias data, reconstructed as data.  See the
+# registry comment.  is_data, so no gen weighting and no Pileup branch -- the
+# histograms of variables tagged mc_only (variables.yaml) are not filled for it.
+zerobias_2024C_ctrl:
