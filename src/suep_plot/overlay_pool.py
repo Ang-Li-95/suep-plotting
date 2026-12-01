@@ -71,6 +71,9 @@ class PoolPlan:
     seed: int                  # drawn from the clock when the run's plan is made
     files: tuple[str, ...]
     certified: tuple[int, ...]  # events of each file the lumi mask certifies
+    # Flag branches the certified events must also pass (overlay.yaml
+    # zerobias.event_filters); 'certified' counts only those that do.
+    event_filters: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -105,18 +108,20 @@ def plan_dir(run_dir: str | Path) -> Path:
 
 def make_plans(run_dir, pool_name: str, lumi_mask: str,
                sample_files: dict[str, list[str]], *, workers: int = 16,
-               cache_dir: str | Path | None = None) -> None:
+               cache_dir: str | Path | None = None, event_filters=()) -> None:
     """Make the run's pool plan and one plan per sample, unless they exist.
 
     An existing plan is kept as it is (that is what keeps a resubmission on
-    the same pairs); it must have been made for the same pool and lumi mask.
+    the same pairs); it must have been made for the same pool, lumi mask and
+    *event_filters* (flag branches a ZeroBias event must pass to be used).
     *sample_files* maps each simulated sample to its sorted file list.  Every
     pool and MC file is opened once to count its events (*workers*
     processes); the counts are cached in *cache_dir*.
     """
     directory = plan_dir(run_dir)
     cache = Path(cache_dir or DEFAULT_CACHE_DIR).expanduser()
-    pool = _ensure_pool(directory, pool_name, lumi_mask, workers, cache)
+    pool = _ensure_pool(directory, pool_name, lumi_mask, workers, cache,
+                        tuple(event_filters))
     for sample, files in sample_files.items():
         path = directory / f"{sample}.json"
         if path.exists():
@@ -129,16 +134,16 @@ def make_plans(run_dir, pool_name: str, lumi_mask: str,
         _write_once(path, _to_json(plan))
         used = sum(plan.lengths)
         print(f"Overlay: {sample}: {sum(entries):,} events, {used:,} of the pool's "
-              f"{sum(pool.certified):,} certified ZeroBias events assigned")
+              f"{sum(pool.certified):,} usable ZeroBias events assigned")
 
 
 def require_plans(run_dir, pool_name: str, lumi_mask: str,
-                  sample_files: dict[str, list[str]]) -> None:
+                  sample_files: dict[str, list[str]], event_filters=()) -> None:
     """Refuse to process unless the plans exist, match overlay.yaml, and list
     every file about to be processed."""
     directory = plan_dir(run_dir)
     pool = load_pool(directory)
-    _check_pool_matches(pool, directory, pool_name, lumi_mask)
+    _check_pool_matches(pool, directory, pool_name, lumi_mask, tuple(event_filters))
     for sample, files in sample_files.items():
         plan = load_sample_plan(directory, sample)
         try:
@@ -159,7 +164,8 @@ def load_pool(directory: Path) -> PoolPlan:
                          "older version of the overlay (blocks of whole files); "
                          "use a new output directory")
     return PoolPlan(raw["name"], raw["lumi_mask"], raw["lumi_mask_sha256"], raw["seed"],
-                    tuple(raw["files"]), tuple(raw["certified"]))
+                    tuple(raw["files"]), tuple(raw["certified"]),
+                    tuple(raw.get("event_filters", ())))
 
 
 def load_sample_plan(directory: Path, sample: str) -> SamplePlan:
@@ -213,12 +219,12 @@ def pool_definition(name: str) -> dict:
 
 
 def _ensure_pool(directory: Path, pool_name: str, lumi_mask: str, workers: int,
-                 cache: Path) -> PoolPlan:
+                 cache: Path, event_filters: tuple[str, ...] = ()) -> PoolPlan:
     from .inputs import lumi_mask_path, resolve_sample_files
 
     if (directory / POOL_FILE).exists():
         pool = load_pool(directory)
-        _check_pool_matches(pool, directory, pool_name, lumi_mask)
+        _check_pool_matches(pool, directory, pool_name, lumi_mask, event_filters)
         return pool
 
     mask_file = lumi_mask_path(lumi_mask)
@@ -227,21 +233,33 @@ def _ensure_pool(directory: Path, pool_name: str, lumi_mask: str, workers: int,
     files = resolve_sample_files(pool_definition(pool_name))
     if not files:
         raise SystemExit(f"ERROR: overlay: the ZeroBias pool '{pool_name}' has no files")
-    print(f"Overlay: counting the certified events of {len(files)} ZeroBias file(s) ...")
-    counter = _CertifiedCounter(str(mask_file))
-    certified = cached_counts(cache / f"pool_certified_{mask_sha[:16]}.json.gz", files,
+    what = "certified" + (f" events passing {len(event_filters)} filter(s)"
+                          if event_filters else " events")
+    print(f"Overlay: counting the {what} of {len(files)} ZeroBias file(s) ...")
+    counter = _CertifiedCounter(str(mask_file), event_filters)
+    # The counts depend on the mask and on the filters: one cache per pair.
+    key = mask_sha[:16]
+    if event_filters:
+        key += "_" + hashlib.sha256("&".join(event_filters).encode()).hexdigest()[:8]
+    certified = cached_counts(cache / f"pool_certified_{key}.json.gz", files,
                               counter, workers, what="ZeroBias file", unreadable_is_zero=True)
     pool = PoolPlan(pool_name, str(lumi_mask), mask_sha, time.time_ns(), tuple(files),
-                    tuple(certified))
+                    tuple(certified), event_filters)
     raw = _write_once(directory / POOL_FILE, {"version": PLAN_VERSION, **asdict(pool)})
-    print(f"Overlay: {len(files)} ZeroBias files, {sum(raw['certified']):,} certified "
-          f"events, seed {raw['seed']}, plans in {directory}")
+    print(f"Overlay: {len(files)} ZeroBias files, {sum(raw['certified']):,} {what}, "
+          f"seed {raw['seed']}, plans in {directory}")
     return load_pool(directory)
 
 
 def _check_pool_matches(pool: PoolPlan, directory: Path, pool_name: str,
-                        lumi_mask: str) -> None:
+                        lumi_mask: str, event_filters: tuple[str, ...] = ()) -> None:
     from .inputs import lumi_mask_path
+
+    if tuple(pool.event_filters) != tuple(event_filters):
+        raise SystemExit(
+            f"ERROR: the overlay plan in {directory} was made with the ZeroBias "
+            f"event filters {list(pool.event_filters)}; overlay.yaml now says "
+            f"{list(event_filters)}.  Use a new output directory.")
 
     if (pool.name, pool.lumi_mask_sha256) != (pool_name, _sha256(lumi_mask_path(lumi_mask))):
         raise SystemExit(
@@ -294,14 +312,25 @@ def count_entries(path: str) -> int:
         return int(root_file["Events"].num_entries)
 
 
-def certified_entries(path: str, mask) -> np.ndarray:
-    """The entries of one file whose lumi section *mask* certifies, ascending."""
+def certified_entries(path: str, mask, event_filters=()) -> np.ndarray:
+    """The entries of one file whose lumi section *mask* certifies and that
+    pass every flag branch of *event_filters*, ascending.
+
+    A file without one of the flag branches is an error, naming it.
+    """
     import uproot
 
     with uproot.open(path) as root_file:
-        ids = root_file["Events"].arrays(["run", "luminosityBlock"], library="np")
-    return np.flatnonzero(mask(ids["run"].astype(np.uint32),
-                               ids["luminosityBlock"].astype(np.uint32)))
+        tree = root_file["Events"]
+        missing = [f for f in event_filters if f not in tree.keys()]
+        if missing:
+            raise ValueError(f"overlay: {path} has no branch {', '.join(missing)} "
+                             "(zerobias.event_filters of overlay.yaml)")
+        ids = tree.arrays(["run", "luminosityBlock", *event_filters], library="np")
+    keep = mask(ids["run"].astype(np.uint32), ids["luminosityBlock"].astype(np.uint32))
+    for name in event_filters:
+        keep = keep & ids[name].astype(bool)
+    return np.flatnonzero(keep)
 
 
 class _CertifiedCounter:
@@ -311,19 +340,21 @@ class _CertifiedCounter:
     each process builds its LumiMask once, on its first file.
     """
 
-    def __init__(self, mask_file: str):
+    def __init__(self, mask_file: str, event_filters=()):
         self.mask_file = mask_file
+        self.event_filters = tuple(event_filters)
         self._mask = None
 
     def __getstate__(self):
-        return {"mask_file": self.mask_file, "_mask": None}
+        return {"mask_file": self.mask_file, "event_filters": self.event_filters,
+                "_mask": None}
 
     def __call__(self, path: str) -> int:
         if self._mask is None:
             from coffea.lumi_tools import LumiMask
 
             self._mask = LumiMask(self.mask_file)
-        return len(certified_entries(path, self._mask))
+        return len(certified_entries(path, self._mask, self.event_filters))
 
 
 def cached_counts(cache_file: Path, paths: list[str], count, workers: int, *,
@@ -546,7 +577,7 @@ class ZeroBiasPicker:
         if pool_index not in self._certified:
             pool = self._pool_plan()
             path = pool.files[pool_index]
-            certified = certified_entries(path, self._mask())
+            certified = certified_entries(path, self._mask(), pool.event_filters)
             if len(certified) != pool.certified[pool_index]:
                 raise ValueError(
                     f"overlay: {path} has {len(certified)} certified events, but the "

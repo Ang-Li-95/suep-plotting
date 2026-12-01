@@ -69,6 +69,8 @@ def _write_zerobias_file(path, first_event_number):
         "luminosityBlock": np.repeat(np.arange(1, LUMIS_PER_FILE + 1),
                                      EVENTS_PER_LUMI).astype(np.uint32),
         "event": np.arange(first_event_number, first_event_number + n, dtype=np.uint64),
+        # A noise flag that fails every third event (entries 2, 5, 8, 11).
+        "Flag_good": np.arange(n) % 3 != 2,
         "cscRechits": _hits(ENDCAP, n, {"Tpeak": (0.0, np.float32)}),
         "dtRecHits": _hits(FAR_BARREL, n),
         "rpcRecHits": _hits(BARREL, n, {"Bx": (0, np.int32)}),
@@ -229,10 +231,10 @@ def test_an_unreadable_pool_file_counts_as_empty(tmp_path, fake_pool_listing,
     files, mask = fake_pool_listing
     real = overlay_pool.certified_entries
 
-    def flaky(path, lumi_mask):
+    def flaky(path, lumi_mask, event_filters=()):
         if path == files[2]:
             raise OSError("gone")
-        return real(path, lumi_mask)
+        return real(path, lumi_mask, event_filters)
     monkeypatch.setattr(overlay_pool, "certified_entries", flaky)
 
     _make(tmp_path / "run", mask, {"qcd": ["a.root"]}, tmp_path / "cache")
@@ -252,6 +254,40 @@ def test_the_counting_processes_count_like_this_one(zerobias_files, monkeypatch)
 
     assert entries == {path: 12 for path in files} and failed == [broken]
     assert certified == {path: 9 for path in files}
+
+
+def test_event_filters_drop_zerobias_events_from_the_pool(zerobias_files):
+    from coffea.lumi_tools import LumiMask
+    files, mask = zerobias_files
+    lumi = LumiMask(mask)
+
+    assert list(overlay_pool.certified_entries(files[0], lumi)) == list(range(9))
+    kept = overlay_pool.certified_entries(files[0], lumi, ("Flag_good",))
+    assert list(kept) == [0, 1, 3, 4, 6, 7]                 # certified and flagged
+    counted, _ = overlay_pool._count_all(
+        files, overlay_pool._CertifiedCounter(mask, ("Flag_good",)), 2)
+    assert counted == {path: 6 for path in files}
+    with pytest.raises(ValueError, match="Flag_missing"):
+        overlay_pool.certified_entries(files[0], lumi, ("Flag_missing",))
+
+
+def test_only_filtered_zerobias_events_are_partners(zerobias_files):
+    files, mask = zerobias_files
+    pool = PoolPlan("zb_test", mask, "", 12345, tuple(files), (6,) * len(files),
+                    ("Flag_good",))
+    plan = build_sample_plan("qcd", ["mc_a.root"], [30], pool)
+    partners, reused = _picker(pool, {"qcd": plan}).pick("qcd", "mc_a.root", 0, 30)
+    numbers = _event_numbers(partners)
+    assert len(set(numbers)) == 30 and not reused.any()
+    assert all(n % 1000 % 3 != 2 for n in numbers)           # never a failing entry
+
+
+def test_a_plan_made_with_other_event_filters_is_refused(tmp_path, fake_pool_listing):
+    _, mask = fake_pool_listing
+    _make(tmp_path / "run", mask, {"qcd": ["a.root"]}, tmp_path / "cache")
+    with pytest.raises(SystemExit, match="event filters"):
+        require_plans(tmp_path / "run", "zb_test", mask, {"qcd": ["a.root"]},
+                      ("Flag_good",))
 
 
 def test_a_plan_made_for_another_pool_is_refused(tmp_path, fake_pool_listing):

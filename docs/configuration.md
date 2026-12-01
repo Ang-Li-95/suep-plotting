@@ -611,9 +611,12 @@ zerobias:                # required with add_zerobias: true, an error otherwise
   pool: zerobias_2024    # the datasets.yaml entry the events are drawn from
   lumi_mask: lumimasks/Cert_Collisions2024_378981_386951_Golden.json
   data_clean: {dr: 0.4}  # or false
+  event_filters:         # optional: flag branches a ZeroBias event must pass
+  - Flag_goodVertices
+  - Flag_eeBadScFilter   # ...
 ```
 
-All keys are required; an unknown key is an error.
+All keys are required except `event_filters`; an unknown key is an error.
 
 **Cleaning (`mc_clean`).** A simulated rechit is kept when it is **in time**
 (CSC `Tpeak` window, RPC `Bx`; DT rechits carry no time and pass) **and**
@@ -629,7 +632,11 @@ own premix_truth events (`python scripts/compare_cleaning.py <run_dir>`).
 
 **Picking (`zerobias`).** Every simulated event gets one event of the `pool`
 in a lumi section the `lumi_mask` certifies, and within a sample no ZeroBias
-event is used twice. The pairs are fixed before anything runs, by
+event is used twice. With `event_filters`, only the certified events that
+also pass every listed flag branch are in the pool at all; a pool file
+without one of the branches cannot be read and counts as empty. The flags
+are recorded in `pool.json`, and a run whose plans were made with other
+flags is refused. The pairs are fixed before anything runs, by
 `suep-overlay-plan`, in the run directory's `overlay/` (see
 [overlay.md](overlay.md#running-an-overlay-set) and
 [design-notes.md](design-notes.md#the-zerobias-overlay-overlaypy-overlay_poolpy-propagationpy)

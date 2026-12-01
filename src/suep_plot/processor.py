@@ -239,7 +239,8 @@ def _require_overlay_plans(cs, output_dir: Path, todo) -> None:
                  if not cfg.get("is_data", False)}
     if simulated:
         source = cs.overlay.zerobias
-        require_plans(output_dir, source.pool, source.lumi_mask, simulated)
+        require_plans(output_dir, source.pool, source.lumi_mask, simulated,
+                      source.event_filters)
 
 
 def _inputs_mtime(files: list[str], config_dir: Path,

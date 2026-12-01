@@ -7,8 +7,8 @@ RPC. The overlay fixes this at NanoAOD level, per simulated event:
 
 1. **Clean.** Keep only the simulated CSC/DT/RPC rechits that look like the
    hard process.
-2. **Pick.** Choose a certified 2024 ZeroBias event, never the same one twice
-   within a sample.
+2. **Pick.** Choose a certified 2024 ZeroBias event that passes the noise
+   filters (`event_filters`), never the same one twice within a sample.
 3. **DataClean** (optional). Drop that event's rechits near its own prompt
    jets and muons.
 4. **Merge.** Add the remaining ZeroBias rechits to the kept simulated ones.
@@ -52,7 +52,8 @@ suep-plot $OUT/src_bkg_zb
 - **`suep-overlay-plan`** writes the pairing plans into
   `$OUT/src_bkg_zb/overlay/`:
   - `pool.json`: the ZeroBias files, how many events of each the lumi mask
-    certifies, the run's seed and the lumi mask;
+    certifies and pass the `event_filters` flags, the run's seed, the lumi
+    mask and the flags;
   - one `<sample>.json` per simulated sample: its MC files with their
     entries, and each one's range of ZeroBias events.
 

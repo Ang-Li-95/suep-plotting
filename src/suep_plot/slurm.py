@@ -296,7 +296,7 @@ def submit_jobs(
     overlay = load_overlay_config(config_dir / "overlay.yaml")
     if overlay is not None and overlay.zerobias is not None and simulated_files:
         require_plans(output_dir, overlay.zerobias.pool, overlay.zerobias.lumi_mask,
-                      simulated_files)
+                      simulated_files, overlay.zerobias.event_filters)
 
     for d in (work_dir, log_dir, list_dir):
         d.mkdir(parents=True, exist_ok=True)

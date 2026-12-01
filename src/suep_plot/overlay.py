@@ -64,6 +64,9 @@ class ZeroBiasSource:
     pool: str                        # datasets.yaml entry
     lumi_mask: str                   # certification JSON
     data_clean_dr: float | None      # None: DataClean off
+    # Flag branches every ZeroBias event must pass (AND-ed), on top of the
+    # lumi mask, to be in the pool at all; () = no requirement.
+    event_filters: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -163,8 +166,10 @@ def overlay_preview(cs, first_files: dict[str, str]) -> Overlay | None:
     first_spec = file_specs(pool_definition(source.pool))[:1]
     files = tuple(_resolve_files(first_spec)[:PREVIEW_POOL_FILES])
     mask = LumiMask(str(lumi_mask_path(source.lumi_mask)))
-    certified = tuple(len(certified_entries(path, mask)) for path in files)
-    pool = PoolPlan(source.pool, source.lumi_mask, "", 0, files, certified)
+    certified = tuple(len(certified_entries(path, mask, source.event_filters))
+                      for path in files)
+    pool = PoolPlan(source.pool, source.lumi_mask, "", 0, files, certified,
+                    source.event_filters)
     plans = {sample: build_sample_plan(sample, [mc_file], [sum(certified)], pool)
              for sample, mc_file in first_files.items()}
     picker = ZeroBiasPicker.in_memory(pool, plans, zerobias_collections(source))
@@ -309,7 +314,8 @@ def _hits_with_origin(hits, fields, from_zerobias: bool):
 _TOP_KEYS = ("mc_clean", "add_zerobias", "zerobias")
 _REQUIRED_TOP_KEYS = ("mc_clean", "add_zerobias")
 _CLEAN_KEYS = ("csc_tpeak", "rpc_bx", "dr", "genjet_pt")
-_ZEROBIAS_KEYS = ("pool", "lumi_mask", "data_clean")
+_ZEROBIAS_KEYS = ("pool", "lumi_mask", "data_clean", "event_filters")
+_ZEROBIAS_REQUIRED = ("pool", "lumi_mask", "data_clean")
 
 
 def load_overlay_config(path: str | Path) -> OverlayConfig | None:
@@ -367,7 +373,7 @@ def _cleaning_cuts(raw, where: str) -> CleaningCuts:
 def _zerobias_source(raw, where: str) -> ZeroBiasSource:
     if not isinstance(raw, dict):
         raise ConfigError(f"{where} must be a mapping")
-    _require_keys(raw, _ZEROBIAS_KEYS, _ZEROBIAS_KEYS, where)
+    _require_keys(raw, _ZEROBIAS_KEYS, _ZEROBIAS_REQUIRED, where)
 
     pool, lumi_mask = raw["pool"], raw["lumi_mask"]
     if not (isinstance(pool, str) and pool):
@@ -375,9 +381,15 @@ def _zerobias_source(raw, where: str) -> ZeroBiasSource:
     if not (isinstance(lumi_mask, str) and lumi_mask):
         raise ConfigError(f"{where}: lumi_mask must be a path, got {lumi_mask!r}")
 
+    filters = raw.get("event_filters") or []
+    if not (isinstance(filters, list) and all(isinstance(f, str) and f for f in filters)):
+        raise ConfigError(f"{where}: event_filters must be a list of branch names "
+                          f"(AND-ed), got {filters!r}")
+    filters = tuple(filters)
+
     data_clean = raw["data_clean"]
     if data_clean is False:
-        return ZeroBiasSource(pool, lumi_mask, None)
+        return ZeroBiasSource(pool, lumi_mask, None, filters)
     if not isinstance(data_clean, dict):
         raise ConfigError(f"{where}: data_clean must be false or {{dr: <value>}}, "
                           f"got {data_clean!r}")
@@ -385,7 +397,7 @@ def _zerobias_source(raw, where: str) -> ZeroBiasSource:
     dr = data_clean["dr"]
     if not (_is_number(dr) and dr > 0):
         raise ConfigError(f"{where}: data_clean dr must be a positive number, got {dr!r}")
-    return ZeroBiasSource(pool, lumi_mask, dr)
+    return ZeroBiasSource(pool, lumi_mask, dr, filters)
 
 
 def _require_keys(raw: dict, allowed, required, where: str) -> None:

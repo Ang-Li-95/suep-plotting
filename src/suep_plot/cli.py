@@ -572,7 +572,8 @@ def overlay_plan(argv=None):
         print(f"  {name}: {len(files)} file(s)")
         sample_files[name] = files
     make_plans(args.output_dir, source.pool, source.lumi_mask, sample_files,
-               workers=args.workers, cache_dir=args.cache_dir)
+               workers=args.workers, cache_dir=args.cache_dir,
+               event_filters=source.event_filters)
     return 0
 
 
