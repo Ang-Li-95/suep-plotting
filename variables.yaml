@@ -43,7 +43,9 @@ csc_cluster_nmatchedhits: {expression: events.cscCluster.nMatchedHits, bins: [50
 csc_cluster_nmatchedllp: {expression: events.cscCluster.nMatchedLLP, bins: [6, 0, 6], label: 'CSC cluster $N_{\mathrm{LLP\ matched}}$', log_y: true}
 csc_cluster_nstation: {expression: events.cscCluster.nStation, bins: [5, 0, 5], label: 'CSC cluster $N_{\mathrm{stations}}$'}
 csc_cluster_nzlayer: {expression: events.cscCluster.nZLayer, bins: [30, 0.5, 30.5], label: 'CSC cluster $N_{\mathrm{z-layers}}$'}
-csc_cluster_oot_hit_frac: {expression: events.cscCluster.ootHitFrac, bins: [50, 0, 1], label: 'CSC cluster out-of-time hit fraction ($|t_{\mathrm{peak}}| > 12.5$ ns)', log_y: true}
+csc_cluster_oot_hit_frac: {expression: events.cscCluster.ootHitFrac, bins: [51, 0, 1.02], label: 'CSC cluster out-of-time hit fraction ($|t_{\mathrm{peak}}| > 12.5$ ns)', log_y: true}
+csc_cluster_oot_hit_frac_m5_25: {expression: events.cscCluster.ootHitFracM5To25, bins: [51, 0, 1.02], label: 'CSC cluster out-of-time hit fraction ($t_{\mathrm{peak}} \notin [-5, 25]$ ns)', log_y: true}
+csc_cluster_oot_hit_frac_m5_40: {expression: events.cscCluster.ootHitFracM5To40, bins: [51, 0, 1.02], label: 'CSC cluster out-of-time hit fraction ($t_{\mathrm{peak}} \notin [-5, 40]$ ns)', log_y: true}
 csc_cluster_phi: {expression: events.cscCluster.phi, bins: [32, -3.2, 3.2], label: CSC cluster $\phi$}
 csc_cluster_phi_spread: {expression: events.cscCluster.phiSpread, bins: [40, 0, 0.4], label: CSC cluster $\phi$ spread}
 csc_cluster_r_spread: {expression: events.cscCluster.rSpread, bins: [40, 0, 200], label: 'CSC cluster $r$ spread [cm]'}
@@ -57,6 +59,10 @@ csc_cluster_size: {expression: events.cscCluster.size, bins: [50, 0, 500], label
 csc_cluster_station_span: {expression: events.cscCluster.stationSpan, bins: [4, -0.5, 3.5], label: CSC cluster station span (max-min)}
 csc_cluster_time: {expression: events.cscCluster.time, bins: [60, -30, 90], label: 'CSC cluster mean $t_{\mathrm{peak}}$ [ns]', log_y: true}
 csc_cluster_time_spread: {expression: events.cscCluster.timeSpread, bins: [50, 0, 50], label: 'CSC cluster $t_{\mathrm{peak}}$ RMS [ns]', log_y: true}
+csc_cluster_time_range: {expression: events.cscCluster.timeRange, bins: [80, 0, 400], label: 'CSC cluster $t_{\mathrm{peak}}$ max $-$ min [ns]', log_y: true}
+csc_cluster_time_width_90_10: {expression: events.cscCluster.timeWidth90_10, bins: [60, 0, 150], label: 'CSC cluster $t_{\mathrm{peak}}$ 90%$-$10% quantile width [ns]', log_y: true}
+csc_cluster_time_width_84_16: {expression: events.cscCluster.timeWidth84_16, bins: [60, 0, 150], label: 'CSC cluster $t_{\mathrm{peak}}$ 84%$-$16% quantile width [ns]', log_y: true}
+csc_cluster_time_width_75_25: {expression: events.cscCluster.timeWidth75_25, bins: [60, 0, 150], label: 'CSC cluster $t_{\mathrm{peak}}$ 75%$-$25% quantile width [ns]', log_y: true}
 csc_cluster_z_spread: {expression: events.cscCluster.zSpread, bins: [40, 0, 250], label: 'CSC cluster $z$ spread [cm]'}
 csc_cluster_zlayer_hits_mean: {expression: events.cscCluster.zLayerHitsMean, bins: [40, 0, 40], label: 'CSC cluster $\langle N_{\mathrm{hits}}/\mathrm{z-layer}\rangle$', log_y: true}
 csc_cluster_zlayer_hits_relrms: {expression: events.cscCluster.zLayerHitsRelRMS, bins: [30, 0, 3], label: 'CSC cluster RMS/mean of $N_{\mathrm{hits}}/\mathrm{z-layer}$'}

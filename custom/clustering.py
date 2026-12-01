@@ -326,7 +326,15 @@ _STATION_FIELDS = ("nStation", "stationSpan", "avgStation", "maxStationFrac")
 _FIRST_HIT_FIELDS = ("firstChamber", "firstStation")
 _INNER_FIELDS = ("station1Frac", "chamber11Frac", "chamber12Frac")
 _TRUTH_FIELDS = ("nMatchedHits", "matchedLLPIdx", "matched", "nMatchedLLP", "hasTruth")
-_TIME_FIELDS = ("time", "timeSpread", "ootHitFrac")
+# Quantile widths of the hit times: field -> (lower, upper) percentile.
+_TIME_WIDTHS = {"timeWidth90_10": (10, 90), "timeWidth84_16": (16, 84),
+                "timeWidth75_25": (25, 75)}
+# Asymmetric in-time windows [lo, hi] ns: field -> window.  A hit is out of
+# time outside the closed window.  Unlike ootHitFrac (+-oot_time_cut) these
+# are fixed, so their histograms are comparable across sets.
+_OOT_WINDOWS = {"ootHitFracM5To25": (-5.0, 25.0), "ootHitFracM5To40": (-5.0, 40.0)}
+_TIME_FIELDS = ("time", "timeSpread", "ootHitFrac", "timeRange",
+                *_TIME_WIDTHS, *_OOT_WINDOWS)
 
 # Fields that are not float64.
 _FIELD_DTYPES = {
@@ -478,14 +486,25 @@ def _hit_time(time, oot_cut: float) -> dict:
     The spread separates a real shower (every hit from the same particle, so
     one time) from a cluster DBSCAN built out of unrelated in-time and
     out-of-time hits; ``ootHitFrac`` says how much of it sits outside
-    +-*oot_cut*.  NaN throughout if no hit has a time.
+    +-*oot_cut*.  ``timeRange`` (max - min) and the ``timeWidth*`` quantile
+    widths are spreads less (or, for the range, more) sensitive to a few
+    stray hits than the RMS; the ``ootHitFracM5To*`` fields are the
+    out-of-time fraction for the asymmetric windows of ``_OOT_WINDOWS``.
+    NaN throughout if no hit has a time.
     """
     t = time[np.isfinite(time)]
     if not len(t):
         return dict.fromkeys(_TIME_FIELDS, np.nan)
-    return {"time": float(t.mean()),
-            "timeSpread": float(t.std()),
-            "ootHitFrac": float((np.abs(t) > oot_cut).mean())}
+    out = {"time": float(t.mean()),
+           "timeSpread": float(t.std()),
+           "ootHitFrac": float((np.abs(t) > oot_cut).mean()),
+           "timeRange": float(t.max() - t.min())}
+    for field, (lo, hi) in _TIME_WIDTHS.items():
+        q_lo, q_hi = np.percentile(t, [lo, hi])
+        out[field] = float(q_hi - q_lo)
+    for field, (lo, hi) in _OOT_WINDOWS.items():
+        out[field] = float(((t < lo) | (t > hi)).mean())
+    return out
 
 
 def _rpc_content(source, bx, first: int) -> dict:

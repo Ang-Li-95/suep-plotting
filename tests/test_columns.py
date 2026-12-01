@@ -811,6 +811,23 @@ def test_cluster_time_spread_and_oot_fraction_separate_a_shower_from_pile_up():
     assert b[0].ootHitFrac[0] == pytest.approx(2 / 6)
 
 
+def test_time_range_widths_and_asymmetric_oot_windows():
+    import numpy as np
+    from custom.clustering import _hit_time
+    t = np.array([-10.0, 0.0, 10.0, 20.0, 30.0, np.nan])   # NaN is ignored
+    out = _hit_time(t, oot_cut=12.5)
+
+    assert out["timeRange"] == pytest.approx(40.0)
+    assert out["timeWidth90_10"] == pytest.approx(
+        np.subtract(*np.percentile(t[:5], [90, 10])))
+    assert out["timeWidth75_25"] == pytest.approx(20.0)
+    # [-5, 25]: -10 and 30 are out; [-5, 40]: only -10.  Edges are in time.
+    assert out["ootHitFracM5To25"] == pytest.approx(2 / 5)
+    assert out["ootHitFracM5To40"] == pytest.approx(1 / 5)
+    assert _hit_time(np.array([-5.0, 25.0]), 12.5)["ootHitFracM5To25"] == 0.0
+    assert np.isnan(_hit_time(np.array([np.nan]), 12.5)["timeRange"])
+
+
 def test_the_in_time_window_is_configurable():
     import awkward as ak
     hits = [(200.0, 0.0, 700.0, 2, 21)] * 6

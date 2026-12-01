@@ -45,6 +45,18 @@ dt_cluster_in_jet: {label: '$\Delta R$(cluster, jet) < 0.4', expression: events.
 
 dt_cluster_on_muon: {label: '$\Delta R$(cluster, muon) < 0.4', expression: events.dtCluster.drMuon < 0.4}
 
+# ── Extra cleaning on top of the three populations (histograms.yaml) ──
+# CSC: not every hit in ME1/1, and an in-time mean Tpeak.  DT: an in-time
+# mean RPC BX.  Both windows are closed.  A cluster with no timed CSC hit
+# (time NaN) or no RPC hit (rpcBx NaN) fails.
+csc_cluster_not_all_me11: {label: 'ME1/1 fraction < 1', expression: events.cscCluster.chamber11Frac < 1}
+csc_cluster_time_m5_40:
+  label: 'mean $t_{\mathrm{peak}} \in [-5, 40]$ ns'
+  expression: (events.cscCluster.time >= -5) & (events.cscCluster.time <= 40)
+dt_cluster_rpc_bx_0_2:
+  label: 'mean RPC BX $\in [0, 2]$'
+  expression: (events.dtCluster.rpcBx >= 0) & (events.dtCluster.rpcBx <= 2)
+
 # Each template is written once and filled in per axis entry.
 _repeat:
 - over: systems

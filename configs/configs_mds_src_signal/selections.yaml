@@ -36,6 +36,18 @@ trig_dt: {label: HLT_L1MET_DTCluster50, expression: events.HLT.L1MET_DTCluster50
 
 trig_csc: {label: HLT_CscCluster_Loose, expression: events.HLT.CscCluster_Loose}
 
+# ── Extra cleaning on top of <sys>_src (histograms.yaml) ──────────
+# The same cuts as in configs_mds_src_bkg: not every hit in ME1/1 and an
+# in-time mean Tpeak (CSC), an in-time mean RPC BX (DT).  Closed windows; a
+# cluster with no timed CSC hit or no RPC hit fails.
+csc_cluster_not_all_me11: {label: 'ME1/1 fraction < 1', expression: events.cscCluster.chamber11Frac < 1}
+csc_cluster_time_m5_40:
+  label: 'mean $t_{\mathrm{peak}} \in [-5, 40]$ ns'
+  expression: (events.cscCluster.time >= -5) & (events.cscCluster.time <= 40)
+dt_cluster_rpc_bx_0_2:
+  label: 'mean RPC BX $\in [0, 2]$'
+  expression: (events.dtCluster.rpcBx >= 0) & (events.dtCluster.rpcBx <= 2)
+
 # Each template is written once and filled in per axis entry.
 _repeat:
 - over: systems

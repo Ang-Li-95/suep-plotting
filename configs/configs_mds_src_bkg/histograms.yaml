@@ -69,6 +69,12 @@ regions:
             - {var: csc_cluster_rpc_out_of_time_frac, selections: [csc_cluster_has_rpc]}
             - {var: csc_cluster_rpc_time_from_bx, selections: [csc_cluster_has_rpc]}
             - csc_cluster_time_spread
+            - csc_cluster_time_range
+            - csc_cluster_time_width_90_10
+            - csc_cluster_time_width_84_16
+            - csc_cluster_time_width_75_25
+            - csc_cluster_oot_hit_frac_m5_25
+            - csc_cluster_oot_hit_frac_m5_40
             - {name: csc_cluster_time_vs_spread, x: csc_cluster_time, y: csc_cluster_time_spread}
             - {name: csc_cluster_time_vs_rpc_bx_time, x: csc_cluster_time, y: csc_cluster_rpc_time_from_bx, selections: [csc_cluster_has_rpc]}
           csc_on_muon:
@@ -78,6 +84,20 @@ regions:
           csc_iso:
             cut: csc_cluster_iso
             label: CSC clusters, isolated
+            vars: *csc_vars
+          # The three CSC populations again, with ME1/1 fraction < 1 and mean
+          # Tpeak in [-5, 40] ns on top (selections.yaml).
+          csc_in_jet_me11lt1_intime:
+            cut: [csc_cluster_in_jet, csc_cluster_not_all_me11, csc_cluster_time_m5_40]
+            label: 'CSC clusters, in a jet, ME1/1 frac < 1, $\langle t_{\mathrm{peak}}\rangle \in [-5, 40]$ ns'
+            vars: *csc_vars
+          csc_on_muon_me11lt1_intime:
+            cut: [csc_cluster_on_muon, csc_cluster_not_all_me11, csc_cluster_time_m5_40]
+            label: 'CSC clusters, on a muon, ME1/1 frac < 1, $\langle t_{\mathrm{peak}}\rangle \in [-5, 40]$ ns'
+            vars: *csc_vars
+          csc_iso_me11lt1_intime:
+            cut: [csc_cluster_iso, csc_cluster_not_all_me11, csc_cluster_time_m5_40]
+            label: 'CSC clusters, isolated, ME1/1 frac < 1, $\langle t_{\mathrm{peak}}\rangle \in [-5, 40]$ ns'
             vars: *csc_vars
           dt_in_jet:
             cut: dt_cluster_in_jet
@@ -121,4 +141,17 @@ regions:
           dt_iso:
             cut: dt_cluster_iso
             label: DT clusters, isolated
+            vars: *dt_vars
+          # The three DT populations again, with mean RPC BX in [0, 2] on top.
+          dt_in_jet_rpcbx0to2:
+            cut: [dt_cluster_in_jet, dt_cluster_rpc_bx_0_2]
+            label: 'DT clusters, in a jet, mean RPC BX $\in [0, 2]$'
+            vars: *dt_vars
+          dt_on_muon_rpcbx0to2:
+            cut: [dt_cluster_on_muon, dt_cluster_rpc_bx_0_2]
+            label: 'DT clusters, on a muon, mean RPC BX $\in [0, 2]$'
+            vars: *dt_vars
+          dt_iso_rpcbx0to2:
+            cut: [dt_cluster_iso, dt_cluster_rpc_bx_0_2]
+            label: 'DT clusters, isolated, mean RPC BX $\in [0, 2]$'
             vars: *dt_vars

@@ -115,6 +115,9 @@ cluster of a system whose rechits carry a time therefore gets
 | `time` | mean rechit time (CSC `Tpeak`) |
 | `timeSpread` | RMS of those times over the cluster |
 | `ootHitFrac` | fraction of them outside ±`oot_time_cut` (12.5 ns by default) |
+| `timeRange` | max − min of those times |
+| `timeWidth90_10`, `timeWidth84_16`, `timeWidth75_25` | quantile widths (90−10 %, 84−16 %, 75−25 %) of those times |
+| `ootHitFracM5To25`, `ootHitFracM5To40` | fraction of them outside the fixed windows [−5, 25] / [−5, 40] ns (edges in time) |
 
 On **DT** there is no rechit time at all, so the equivalent handle is the RPC
 content of the cluster -- `rpcBxSpread`, `rpcOutOfTimeFrac`, `nRPCHitsBx0` --
@@ -146,6 +149,7 @@ populations are filled into the same histograms and overlaid:
 | `configs_mds_src_signal` | Gen3 signal, mDark=2, T=1 **and** T=2 | gen-matched: ≥ `match_min_hits` of the cluster's rechits carry one LLP's `llpIdx` |
 | `configs_mds_src_dy` | DY→2μ | three cuts in one run: `<sys>_in_jet` ΔR(cluster, jet) < 0.4 -- punch-through and hadronic-shower tails; `<sys>_on_muon` ΔR(cluster, muon) < 0.4 -- a real muon crossing the chambers, and what it radiates; `<sys>_iso` ΔR ≥ 0.4 from **both** -- the leftover population as the simulation has it |
 | `configs_mds_src_bkg` | QCD, W+jets, Z→νν, tt̄ (2024, real cross sections) | the same three cuts as `configs_mds_src_dy` |
+| `configs_mds_src_bkg_zb` | the same backgrounds, muon rechits overlaid from ZeroBias 2024 | the same three cuts, plus an `overlay` region; see [overlay.md](overlay.md) |
 | `configs_mds_src_zerobias` | ZeroBias 2024C | ΔR ≥ 0.4 from **both** -- the same cut in minimum-bias data |
 | `configs_mds_src_cosmics` | Cosmics 2024C | every cluster, no ΔR requirement -- the non-collision control |
 

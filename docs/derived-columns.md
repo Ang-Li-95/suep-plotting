@@ -255,7 +255,10 @@ proper phi wrap-around.
   |wheel| 1 / 2 for DT.
 - **Timing** — on systems whose rechits carry a time (CSC `Tpeak`): `time`,
   `timeSpread` and `ootHitFrac`, the mean, the RMS and the fraction of hits
-  outside ±`oot_time_cut`. The last two are the out-of-time-pile-up handles. DT
+  outside ±`oot_time_cut`. The last two are the out-of-time-pile-up handles;
+  `timeRange` (max − min), the quantile widths `timeWidth90_10` / `84_16` /
+  `75_25` and `ootHitFracM5To25` / `M5To40` (outside the fixed windows
+  [−5, 25] / [−5, 40] ns) are further versions of them. DT
   rechits have no time branch at all; there the equivalent is the RPC content of
   a merged cluster (`rpcBxSpread`, `rpcOutOfTimeFrac`, `nRPCHitsBx0`).
 - **Shape** — hit-count moments across detector layers (`nLayer`,
