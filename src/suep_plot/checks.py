@@ -196,7 +196,7 @@ def config_warnings(config_dir: str | Path) -> list[str]:
 def check_expressions(files, tree, hist_defs, sel_defs, corr_defs, derive_fn=None,
                       reweighters=None, settings=None, sample: str = "?",
                       is_data: bool = False, group: str = "",
-                      overlay=None, prefilter=()) -> list[str]:
+                      overlay=None, prefilter="") -> list[str]:
     """Evaluate every expression on the first events of *files*; return the failures.
 
     Each histogram's and selection's expression must evaluate, and an explicit

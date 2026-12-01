@@ -5,3 +5,10 @@ overlay_csc_from_mc: {label: from simulation, expression: ~events.cscRechits.fro
 overlay_csc_from_zb: {label: from ZeroBias, expression: events.cscRechits.fromZeroBias}
 overlay_rpc_from_mc: {label: from simulation, expression: ~events.rpcRecHits.fromZeroBias}
 overlay_rpc_from_zb: {label: from ZeroBias, expression: events.rpcRecHits.fromZeroBias}
+
+# ── Event noise filters (the prefilter, histograms.yaml) ──────────
+# The eight MET / noise filter flags, all required.
+noise_filters:
+  label: noise filters
+  expression: >-
+    events.Flag.goodVertices & events.Flag.globalSuperTightHalo2016Filter & events.Flag.EcalDeadCellTriggerPrimitiveFilter & events.Flag.BadPFMuonFilter & events.Flag.BadPFMuonDzFilter & events.Flag.hfNoisyHitsFilter & events.Flag.eeBadScFilter & events.Flag.ecalBadCalibFilter

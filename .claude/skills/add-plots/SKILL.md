@@ -210,10 +210,11 @@ regions:
   - Never write `per_object`.
 - `<cut>: null` in a child deletes an inherited cut, and `evt_vars: []`
   clears an inherited list.
-- A top-level `prefilter: [sel, ...]` in `histograms.yaml` (OR-ed): only
-  events passing it are processed, before the overlay and the clustering, so
-  every region applies it on top of its own cuts. It is used in
-  `configs_mds_src_bkg_zb`. See `docs/configuration.md`.
+- A top-level `prefilter: "(trig_a | trig_b) & noise_filters"` in
+  `histograms.yaml` (selection names with & | ~ and parentheses): only events
+  passing it are processed, before the overlay and the clustering, so every
+  region applies it on top of its own cuts. Used in `configs_mds_src_bkg_zb`
+  and `configs_mds_src_signal`. See `docs/configuration.md`.
 - A per-system family of regions can be written once with a `_repeat` inside
   `regions:`, using the file's `_axes`. `<SYS>` / `<SYSU>` are substituted in
   every string. The sigil is `<...>` because the labels are full of LaTeX

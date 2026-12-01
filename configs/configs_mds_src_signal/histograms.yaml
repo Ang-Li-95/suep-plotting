@@ -126,3 +126,8 @@ regions:
             cut: [dt_cluster_src, dt_cluster_rpc_bx_0_2]
             label: 'DT clusters, mean RPC BX $\in [0, 2]$'
             vars: *dt_vars
+
+# Only events passing every noise filter are processed (selections.yaml), the
+# same event cleaning as configs_mds_src_bkg_zb; every region, 'all'
+# included, applies it on top of its own cuts.
+prefilter: noise_filters

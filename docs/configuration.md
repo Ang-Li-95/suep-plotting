@@ -269,18 +269,19 @@ A per-system family of regions can be written once with a `_repeat` inside
 ### `prefilter` -- process only events passing a selection
 
 ```yaml
-prefilter: [trig_met, trig_csc, trig_dt]     # top level, next to regions:
+prefilter: "(trig_met | trig_csc | trig_dt) & noise_filters"   # top level, next to regions:
 ```
 
-Only events passing at least one of these selections (OR-ed) are processed.
-The others are dropped as soon as they are read, before the overlay, the
-derived columns and the clustering, so every region applies the prefilter on
-top of its own `evt_sel` and cuts. A region with no cut of its own (`all`)
-then holds the prefiltered events.
+A boolean expression over selection names, written out: names from
+`selections.yaml`, `&`, `|`, `~` and parentheses, nothing else. Only events
+passing it are processed. The others are dropped as soon as they are read,
+before the overlay, the derived columns and the clustering, so every region
+applies the prefilter on top of its own `evt_sel` and cuts. A region with no
+cut of its own (`all`) then holds the prefiltered events.
 
 - **The selections must work on the events as read**: stored branches only
-  (trigger bits), not derived columns. They are event-level. A name that is
-  not in `selections.yaml` is an error.
+  (trigger bits, `Flag_*`), not derived columns. They are event-level. A name
+  that is not in `selections.yaml` is an error.
 - **Counts.** `sumw`, the event count and the cutflow's `total` still cover
   every event read, so the normalization is unchanged. A `prefilter` row
   counts the kept events, and every other cutflow row counts among the kept
@@ -290,8 +291,10 @@ then holds the prefiltered events.
   entry number, not from the position in the filtered chunk.
 - `prefilter: null` in a child set removes an inherited one.
 
-`configs_mds_src_bkg_zb` uses it: about 8% of the background events pass one
-of its triggers.
+`configs_mds_src_bkg_zb` uses the expression above (about 8% of the
+background events pass one of its triggers); `configs_mds_src_signal` uses
+`prefilter: noise_filters`. `noise_filters` is the eight MET / noise filter
+flags, all required.
 
 ### Histogram keys
 

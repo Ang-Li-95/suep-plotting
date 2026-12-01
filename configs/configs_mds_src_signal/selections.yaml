@@ -67,3 +67,10 @@ _repeat:
     <SYS>_cluster_has_rpc: events.<SYS>Cluster.nRPCHits > 0
     <SYS>_cluster_first_not_rpc: events.<SYS>Cluster.firstSystem != 2
     <SYS>_cluster_src: {label: gen-matched to an LLP, expression: events.<SYS>Cluster.matched}
+
+# ── Event noise filters (the prefilter, histograms.yaml) ──────────
+# The eight MET / noise filter flags, all required.
+noise_filters:
+  label: noise filters
+  expression: >-
+    events.Flag.goodVertices & events.Flag.globalSuperTightHalo2016Filter & events.Flag.EcalDeadCellTriggerPrimitiveFilter & events.Flag.BadPFMuonFilter & events.Flag.BadPFMuonDzFilter & events.Flag.hfNoisyHitsFilter & events.Flag.eeBadScFilter & events.Flag.ecalBadCalibFilter

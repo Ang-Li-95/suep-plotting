@@ -65,7 +65,7 @@ class SuepProcessor(processor.ProcessorABC):
     """Fill YAML-defined histograms for one sample chunk."""
 
     def __init__(self, hist_defs, sel_defs, correctors, sample_defs, derive_fn=None,
-                 reweighters=None, settings=None, overlay=None, prefilter=()):
+                 reweighters=None, settings=None, overlay=None, prefilter=""):
         self.hist_defs = hist_defs
         self.sel_defs = sel_defs
         self.correctors = correctors
@@ -77,10 +77,10 @@ class SuepProcessor(processor.ProcessorABC):
         self.settings = settings
         # The set's overlay.Overlay (overlay.yaml), or None.
         self.overlay = overlay
-        # histograms.yaml 'prefilter': event selections, OR-ed.  Only events
-        # passing it are processed, so every region applies it on top of its
-        # own cuts.
-        self.prefilter = tuple(prefilter)
+        # histograms.yaml 'prefilter': an expression over selection names.
+        # Only events passing it are processed, so every region applies it
+        # on top of its own cuts.
+        self.prefilter = prefilter or ""
 
     def process(self, events):
         dataset = events.metadata["dataset"]
@@ -380,8 +380,8 @@ def run_all(
                          reweighters, settings, overlay=overlay,
                          prefilter=cs.prefilter)
     if cs.prefilter:
-        print(f"Prefilter: only events passing {' or '.join(cs.prefilter)} are "
-              "processed (histograms.yaml)")
+        print(f"Prefilter: only events passing {cs.prefilter} are processed "
+              "(histograms.yaml)")
 
     # Every expression on the first file of every sample, before any of them
     # is processed: a failure is fatal in the fill, so better all at once now.

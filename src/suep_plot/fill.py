@@ -71,15 +71,18 @@ def selection_mask(selection, events):
         raise
 
 
-def prefilter_mask(names, sel_defs: dict, events) -> np.ndarray:
-    """The OR of the event-level selections *names*, on events as read.
+def prefilter_mask(expression: str, sel_defs: dict, events) -> np.ndarray:
+    """The mask of histograms.yaml's ``prefilter``, on events as read.
 
-    This is ``prefilter:`` of histograms.yaml: it runs before the overlay and
-    the derived columns, so its selections can read stored branches only
-    (trigger bits).  An object-level mask or a failing expression is fatal.
+    *expression* combines selection names with & | ~ and parentheses.  It
+    runs before the overlay and the derived columns, so its selections can
+    read stored branches only (trigger bits, flags).  An object-level mask or
+    a failing expression is fatal.
     """
-    keep = np.zeros(len(events), dtype=bool)
-    for name in names:
+    from .histdefs import prefilter_names
+
+    masks = {}
+    for name in prefilter_names(expression):
         try:
             mask = selection_mask(sel_defs[name], events)
         except Exception as e:  # noqa: BLE001 - re-raised, explained
@@ -92,8 +95,9 @@ def prefilter_mask(names, sel_defs: dict, events) -> np.ndarray:
                             "a prefilter keeps or drops whole events")
         if isinstance(mask, ak.Array):
             mask = ak.fill_none(mask, False)
-        keep |= np.asarray(mask, dtype=bool)
-    return keep
+        masks[name] = np.asarray(mask, dtype=bool)
+    keep = eval(expression, {"__builtins__": {}}, masks)  # names and & | ~ only
+    return np.broadcast_to(np.asarray(keep, dtype=bool), (len(events),)).copy()
 
 
 def is_jagged(arr) -> bool:

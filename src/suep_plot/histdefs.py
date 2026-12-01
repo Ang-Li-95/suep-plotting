@@ -10,6 +10,8 @@ cuts.  :func:`load_histogram_defs` turns that into one :class:`Histogram` per
 
 from __future__ import annotations
 
+import re
+
 import difflib
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -596,21 +598,53 @@ def load_histogram_defs(path: str, variables: dict | None = None) -> dict:
     return expand_regions(raw.get("regions"), variables, path)
 
 
-def load_prefilter(path) -> tuple[str, ...]:
-    """``prefilter:`` of a set's histograms.yaml: event selections, OR-ed.
+# The prefilter is a boolean expression over selection names: names, the
+# operators & | ~ and parentheses, nothing else.
+_PREFILTER_TOKEN = re.compile(r"\s*(?:([A-Za-z_][A-Za-z0-9_]*)|([&|~()]))")
 
-    Only the events passing at least one of them are processed: the others
-    are dropped right after they are read, before the overlay and the derived
-    columns, so every region sees the prefilter on top of its own cuts.
-    Empty (the default) keeps every event.
+
+def prefilter_names(expression: str, where="histograms.yaml") -> list[str]:
+    """The selection names *expression* uses, after checking its syntax."""
+    names, pos = [], 0
+    while pos < len(expression):
+        m = _PREFILTER_TOKEN.match(expression, pos)
+        if m is None or m.end() == pos:
+            if not expression[pos:].strip():
+                break
+            raise ConfigError(f"ERROR in {where}: prefilter {expression!r}: only "
+                              "selection names, & | ~ and parentheses are allowed "
+                              f"(at {expression[pos:]!r})")
+        if m.group(1):
+            names.append(m.group(1))
+        pos = m.end()
+    try:
+        compile(expression, "<prefilter>", "eval")
+    except SyntaxError as e:
+        raise ConfigError(f"ERROR in {where}: prefilter {expression!r} is not a "
+                          f"valid expression: {e.msg}") from None
+    if not names:
+        raise ConfigError(f"ERROR in {where}: prefilter {expression!r} names no selection")
+    return list(dict.fromkeys(names))
+
+
+def load_prefilter(path) -> str:
+    """``prefilter:`` of a set's histograms.yaml: a boolean expression over
+    selection names, e.g. ``"(trig_met | trig_csc) & noise_filters"``.
+
+    Only the events passing it are processed: the others are dropped right
+    after they are read, before the overlay and the derived columns, so every
+    region sees the prefilter on top of its own cuts.  Empty (the default)
+    keeps every event.
     """
     raw = load_config_file(path, normalize=normalize_hist_file).get("prefilter")
     if raw is None:
-        return ()
-    if not isinstance(raw, list) or not all(isinstance(n, str) for n in raw):
-        raise ConfigError(f"ERROR in {path}: 'prefilter' is a list of selection "
-                          f"names (OR-ed), got {raw!r}")
-    return tuple(raw)
+        return ""
+    if not isinstance(raw, str):
+        raise ConfigError(f"ERROR in {path}: 'prefilter' is an expression over "
+                          "selection names, written out, e.g. "
+                          f"\"(trig_a | trig_b) & noise_filters\"; got {raw!r}")
+    prefilter_names(raw, path)
+    return raw
 
 
 # ── selections ────────────────────────────────────────────────────
