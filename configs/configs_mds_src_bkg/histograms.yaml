@@ -5,7 +5,9 @@
 # trig_met, trig_csc, trig_dt), so one run fills all three: histograms are
 # <region>/<sys>_<in_jet|on_muon|iso>/<variable>, e.g.
 # trig_met/csc_in_jet/csc_cluster_size.  The variable lists are the same as
-# the other configs_mds_src_* sets' <sys>_src lists: keep them in step.
+# the other configs_mds_src_* sets' <sys>_src lists, except that the
+# per-chamber / per-z-layer hit-count mean, RMS and RMS/mean are not filled
+# here (removed 2026-11-24).
 # configs_mds_src_dy uses this file too (its set.yaml extends this set).
 
 # The axes the _repeat blocks below loop over.
@@ -47,14 +49,8 @@ regions:
             - csc_cluster_me1_frac
             - csc_cluster_me11_frac
             - csc_cluster_me12_frac
-            - csc_cluster_layer_hits_mean
-            - csc_cluster_layer_hits_rms
-            - csc_cluster_layer_hits_relrms
             - csc_cluster_max_layer_frac
             - csc_cluster_nzlayer
-            - csc_cluster_zlayer_hits_mean
-            - csc_cluster_zlayer_hits_rms
-            - csc_cluster_zlayer_hits_relrms
             - csc_cluster_max_zlayer_frac
             - csc_cluster_r_spread
             - csc_cluster_z_spread
@@ -102,9 +98,6 @@ regions:
             - dt_cluster_mb1_frac
             - dt_cluster_mb11_frac
             - dt_cluster_mb12_frac
-            - dt_cluster_layer_hits_mean
-            - dt_cluster_layer_hits_rms
-            - dt_cluster_layer_hits_relrms
             - dt_cluster_max_layer_frac
             - dt_cluster_r_spread
             - dt_cluster_z_spread

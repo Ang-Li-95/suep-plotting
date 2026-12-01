@@ -1,0 +1,10 @@
+_extends: ../configs_mds_src_bkg
+
+# The parent's RPC-timing profiles, without the six of the 'all' region,
+# which this set does not fill (histograms.yaml).
+prof_csc_rpc_bx_vs_size_all_in_jet: null
+prof_csc_rpc_bx_vs_size_all_on_muon: null
+prof_csc_rpc_bx_vs_size_all_iso: null
+prof_dt_rpc_bx_vs_size_all_in_jet: null
+prof_dt_rpc_bx_vs_size_all_on_muon: null
+prof_dt_rpc_bx_vs_size_all_iso: null
