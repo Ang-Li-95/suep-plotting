@@ -1,0 +1,7 @@
+# Standalone (extends no other set), created 2026-12-04: configs_src_bkg_zb's
+# histograms and selections run on the signal samples, without overlay.yaml
+# (no MC cleaning, no ZeroBias overlay), so each signal is filled under exactly
+# the background's cuts and can go straight onto its stack.  The only
+# selections left out are overlay_{csc,rpc}_from_{mc,zb}: they read the
+# overlay's fromZeroBias field and no histogram uses them.
+description: "Cluster sources, SUEP signal with configs_src_bkg_zb's histograms and cuts, no overlay (standalone)"

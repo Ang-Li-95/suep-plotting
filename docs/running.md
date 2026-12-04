@@ -194,6 +194,23 @@ unit-normalized with their ratio, ranked by how much the shape changed.
 with `<region>/<bkg-cut>/<variable>` of one or more background runs, ranks the
 variables by separation and writes `separation.txt`.
 
+Signal on the background stack: `suep-plot` draws `group: signal` samples as
+lines on the stack, but only in histograms of the same name, and the signal
+sets fill `<sys>_src` where the background sets fill `<sys>_in_jet` /
+`_on_muon` / `_iso`. `scripts/signal_for_stack.py` writes a signal pickle with
+every `<sys>_src<suffix>` histogram (and `<sys>_cluster_n_src<suffix>` count)
+copied under each population's name, keeping only names the background run has
+with the same binning:
+
+```bash
+python scripts/signal_for_stack.py $OUT/src_sig $OUT/src_bkg_zb $OUT/sig_stack.pkl
+suep-plot $OUT/src_bkg_zb $OUT/sig_stack.pkl -c configs/configs_src_bkg_zb --lumi 109.95                    # signal at xs x lumi
+suep-plot $OUT/src_bkg_zb $OUT/sig_stack.pkl -c configs/configs_src_bkg_zb --lumi 109.95 --normalize-stack  # signal at unit area
+```
+
+List the background run first: the figures take their region and cut labels
+from the first pickle read.
+
 ---
 
 ## Where outputs go

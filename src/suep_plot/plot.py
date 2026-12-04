@@ -73,6 +73,7 @@ def plot_all(
     ratio: bool = True,
     save_root: str | None = None,
     unit_stack: bool = False,
+    annotate: bool = True,
 ):
     """Plot all histograms from per-sample pickle files.
 
@@ -84,6 +85,7 @@ def plot_all(
     every histogram to a ROOT file (after any lumi scaling).  Samples that
     share a ``process:`` are summed into that process once they are scaled, so
     only with *lumi*; *unit_stack* draws the background stack at unit area.
+    With *annotate* false the region and cut description is left out.
 
     If *config_dir* is given, plot-time keys from its histograms.yaml (label,
     blind, rebin, flow, log_x, log_y, log_z ...) and its samples.yaml (label,
@@ -105,6 +107,10 @@ def plot_all(
 
     if config_dir:
         restyle(hist_defs, sample_defs, config_dir)
+    if not annotate:
+        # The region and cut description is the legend title (figures._finish).
+        hist_defs = {name: {k: v for k, v in (cfg or {}).items() if k != "annotation"}
+                     for name, cfg in hist_defs.items()}
 
     if lumi is not None:
         apply_xs_scaling(histograms, sample_defs, data.get("sumw", {}), lumi)

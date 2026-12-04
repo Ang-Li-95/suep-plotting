@@ -1,0 +1,68 @@
+# ── Clusters per event in the cleaned categories (histograms.yaml) ──
+# The signal counterpart of configs_src_bkg_zb's per-population counts.
+# Every selection is also a column of events (fill.attach_selection_columns),
+# so the counts reuse the cuts of selections.yaml instead of restating them.
+csc_cluster_n_src_me11lt1_intime:
+  expression: ak.sum(events.csc_cluster_src & events.csc_cluster_not_all_me11 & events.csc_cluster_time_m5_40 & events.csc_cluster_timewidth_25, axis=1)
+  bins: [6, 0, 6]
+  label: '$N_{\mathrm{CSC\ clusters}}$, gen-matched, cleaned'
+  log_y: true
+dt_cluster_n_src_rpcbx0to2:
+  expression: ak.sum(events.dt_cluster_src & events.dt_cluster_rpc_bx_0_2 & events.dt_cluster_mb1_frac_0p5, axis=1)
+  bins: [6, 0, 6]
+  label: '$N_{\mathrm{DT\ clusters}}$, gen-matched, cleaned'
+  log_y: true
+
+# The axes the _repeat block below loops over.
+_axes:
+  populations:
+  - {POP: in_jet, POPLABEL: in a jet}
+  - {POP: on_muon, POPLABEL: on a muon}
+  - {POP: iso, POPLABEL: isolated}
+  sizes:
+  - {NAME: small, CUT: 10}
+  - {NAME: medium, CUT: 20}
+  - {NAME: large, CUT: 50}
+
+# The same counts for the size-split categories: the cleaned category's cuts
+# plus <SYS>_cluster_size_<NAME> (selections.yaml).
+_repeat:
+- over: sizes
+  defs:
+    csc_cluster_n_src_me11lt1_intime_<NAME>:
+      expression: ak.sum(events.csc_cluster_src & events.csc_cluster_not_all_me11 & events.csc_cluster_time_m5_40 & events.csc_cluster_timewidth_25 & events.csc_cluster_size_<NAME>, axis=1)
+      bins: [6, 0, 6]
+      label: '$N_{\mathrm{CSC\ clusters}}$, gen-matched, cleaned, $N_{\mathrm{hits}} \geq <CUT>$'
+      log_y: true
+    dt_cluster_n_src_rpcbx0to2_<NAME>:
+      expression: ak.sum(events.dt_cluster_src & events.dt_cluster_rpc_bx_0_2 & events.dt_cluster_mb1_frac_0p5 & events.dt_cluster_size_<NAME>, axis=1)
+      bins: [6, 0, 6]
+      label: '$N_{\mathrm{DT\ clusters}}$, gen-matched, cleaned, $N_{\mathrm{hits}} \geq <CUT>$'
+      log_y: true
+
+# Per population (selections.yaml): the counts of configs_src_bkg_zb with
+# csc_cluster_src / dt_cluster_src on top, for the signal on the stack.
+- over: populations
+  defs:
+    csc_cluster_n_src_<POP>_me11lt1_intime:
+      expression: ak.sum(events.csc_cluster_src & events.csc_cluster_<POP> & events.csc_cluster_not_all_me11 & events.csc_cluster_time_m5_40 & events.csc_cluster_timewidth_25, axis=1)
+      bins: [6, 0, 6]
+      label: '$N_{\mathrm{CSC\ clusters}}$, gen-matched, <POPLABEL>, cleaned'
+      log_y: true
+    dt_cluster_n_src_<POP>_rpcbx0to2:
+      expression: ak.sum(events.dt_cluster_src & events.dt_cluster_<POP> & events.dt_cluster_rpc_bx_0_2 & events.dt_cluster_mb1_frac_0p5, axis=1)
+      bins: [6, 0, 6]
+      label: '$N_{\mathrm{DT\ clusters}}$, gen-matched, <POPLABEL>, cleaned'
+      log_y: true
+- over: sizes
+  defs:
+    csc_cluster_n_src_iso_me11lt1_intime_<NAME>:
+      expression: ak.sum(events.csc_cluster_src & events.csc_cluster_iso & events.csc_cluster_not_all_me11 & events.csc_cluster_time_m5_40 & events.csc_cluster_timewidth_25 & events.csc_cluster_size_<NAME>, axis=1)
+      bins: [6, 0, 6]
+      label: '$N_{\mathrm{CSC\ clusters}}$, gen-matched, isolated, cleaned, $N_{\mathrm{hits}} \geq <CUT>$'
+      log_y: true
+    dt_cluster_n_src_iso_rpcbx0to2_<NAME>:
+      expression: ak.sum(events.dt_cluster_src & events.dt_cluster_iso & events.dt_cluster_rpc_bx_0_2 & events.dt_cluster_mb1_frac_0p5 & events.dt_cluster_size_<NAME>, axis=1)
+      bins: [6, 0, 6]
+      label: '$N_{\mathrm{DT\ clusters}}$, gen-matched, isolated, cleaned, $N_{\mathrm{hits}} \geq <CUT>$'
+      log_y: true

@@ -331,6 +331,9 @@ def plot(argv=None):
                         help="Parallel rendering processes (0 = auto, 1 = serial)")
     parser.add_argument("--save-root", default=None, metavar="FILE",
                         help="Additionally export all histograms to a ROOT file")
+    parser.add_argument("--no-annotation", action="store_true",
+                        help="Leave out the region and cut description (the "
+                             "legend title of the region histograms)")
     args = parser.parse_args(argv)
 
     if args.config_dir is not None:
@@ -350,7 +353,8 @@ def plot(argv=None):
     failed = plot_all(args.input, output_dir, args.normalize, args.log, args.lumi,
                       config_dir=config_dir, jobs=_auto_jobs(args.jobs),
                       formats=_parse_formats(args.formats), ratio=not args.no_ratio,
-                      save_root=args.save_root, unit_stack=args.normalize_stack)
+                      save_root=args.save_root, unit_stack=args.normalize_stack,
+                      annotate=not args.no_annotation)
     return 1 if failed else 0
 
 

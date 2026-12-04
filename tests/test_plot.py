@@ -667,3 +667,127 @@ def test_the_uncertainty_band_spans_one_sigma(monkeypatch):
     ys = poly.get_paths()[0].vertices[:, 1]
     assert ys.max() == pytest.approx(4 + 2) and ys.min() == pytest.approx(0.0)
     plt.close(fig)
+
+
+def _import_signal_for_stack():
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+    import signal_for_stack
+    return signal_for_stack
+
+
+def test_signal_for_stack_maps_each_population_to_its_background_cut():
+    sfs = _import_signal_for_stack()
+
+    assert sfs.stack_names("trig_met/csc_src_iso/csc_cluster_size") == [
+        "trig_met/csc_iso/csc_cluster_size"]
+    assert sfs.stack_names("trig_met/csc_src_in_jet/csc_cluster_size") == [
+        "trig_met/csc_in_jet/csc_cluster_size"]
+    # the cleaned and size categories keep their suffix
+    assert sfs.stack_names("trig_dt/dt_src_on_muon_rpcbx0to2/dt_cluster_size") == [
+        "trig_dt/dt_on_muon_rpcbx0to2/dt_cluster_size"]
+    assert sfs.stack_names("trig_dt/dt_src_iso_rpcbx0to2_large/dt_cluster_size") == [
+        "trig_dt/dt_iso_rpcbx0to2_large/dt_cluster_size"]
+    # the per-event counts follow the same rule
+    assert sfs.stack_names("trig_csc/csc_cluster_n_src_iso_me11lt1_intime_small") == [
+        "trig_csc/csc_cluster_n_iso_me11lt1_intime_small"]
+    # gen-matched without a population has no background with the same cuts
+    assert sfs.stack_names("trig_met/csc_src/csc_cluster_size") == []
+    assert sfs.stack_names("trig_met/csc_src_me11lt1_intime/csc_cluster_size") == []
+    assert sfs.stack_names("trig_csc/csc_cluster_n_src_me11lt1_intime") == []
+    # other event-level histograms keep their name; other cuts are not copied
+    assert sfs.stack_names("trig_met/puppi_met") == ["trig_met/puppi_met"]
+    assert sfs.stack_names("trig_met/csc_matched/csc_cluster_size") == []
+    assert sfs.stack_names("trig_met/csc_srcx_iso/csc_cluster_size") == []
+
+
+def test_signal_for_stack_keeps_only_background_names_with_the_same_binning():
+    sfs = _import_signal_for_stack()
+
+    def one(sample, n=2, hi=10.0):
+        h = hist.Hist(hist.axis.StrCategory([sample], name="dataset", growth=True),
+                      hist.axis.Regular(n, 0, hi, name="x"), storage=hist.storage.Weight())
+        h.fill(dataset=sample, x=[1.0])
+        return h
+
+    sig = {"histograms": {"trig_met/csc_src_iso/a": one("sig"),
+                          "trig_met/csc_src_iso/b": one("sig"),
+                          "all/csc_src_iso/a": one("sig"),
+                          "trig_met/puppi_met": one("sig")},
+           "hist_defs": {"trig_met/csc_src_iso/a": {"per_object": True}},
+           "samples": {"sig": {"group": "signal"}}, "sumw": {"sig": 1.0}}
+    bkg = {"trig_met/csc_iso/a": one("bkg"),
+           "trig_met/csc_iso/b": one("bkg", n=4),        # other binning
+           "trig_met/puppi_met": one("bkg")}
+    out, mismatched = sfs.relabel(sig, bkg)
+    assert sorted(out["histograms"]) == ["trig_met/csc_iso/a", "trig_met/puppi_met"]
+    assert mismatched == ["trig_met/csc_iso/b"]
+    assert out["hist_defs"] == {"trig_met/csc_iso/a": {"per_object": True}}
+    assert out["samples"] == {"sig": {"group": "signal"}} and out["sumw"] == {"sig": 1.0}
+    # merging with the background puts the signal next to it in one histogram
+    merged = out["histograms"]["trig_met/csc_iso/a"] + bkg["trig_met/csc_iso/a"]
+    assert sorted(merged.axes["dataset"]) == ["bkg", "sig"]
+
+
+def test_signal_for_stack_keeps_only_the_named_samples():
+    sfs = _import_signal_for_stack()
+    h = hist.Hist(hist.axis.StrCategory([], name="dataset", growth=True),
+                  hist.axis.Regular(3, 0, 3, name="x"), storage=hist.storage.Weight())
+    for sample, x in (("a", 0.5), ("b", 1.5), ("c", 2.5), ("c", 9.0)):
+        h.fill(dataset=sample, x=[x])
+    sig = {"histograms": {"r/v": h}, "hist_defs": {"r/v": {}},
+           "samples": {"a": {}, "b": {}, "c": {}}, "sumw": {"a": 1, "b": 2, "c": 3},
+           "nevents": {"a": 1, "b": 1, "c": 2}, "cutflow": {"a": {}, "b": {}, "c": {}}}
+    out = sfs.keep_samples(sig, ["c", "a"])
+    kept = out["histograms"]["r/v"]
+    assert list(kept.axes["dataset"]) == ["c", "a"]
+    assert kept[{"dataset": "a"}].values().tolist() == [1, 0, 0]
+    assert kept[{"dataset": "c"}].values(flow=True).tolist() == [0, 0, 0, 1, 1]  # overflow kept
+    assert out["sumw"] == {"a": 1, "c": 3} and sorted(out["samples"]) == ["a", "c"]
+    assert sorted(out["nevents"]) == sorted(out["cutflow"]) == ["a", "c"]
+    assert list(sig["histograms"]["r/v"].axes["dataset"]) == ["a", "b", "c"]  # input untouched
+    # still adds to a background histogram (the axis metadata is kept as is)
+    bkg = hist.Hist(hist.axis.StrCategory(["bkg"], name="dataset", growth=True),
+                    hist.axis.Regular(3, 0, 3, name="x"), storage=hist.storage.Weight())
+    bkg += kept
+    assert sorted(bkg.axes["dataset"]) == ["a", "bkg", "c"]
+    with pytest.raises(SystemExit):
+        sfs.keep_samples(sig, ["a", "nope"])
+
+
+def test_signal_for_stack_restyles_a_sample():
+    sfs = _import_signal_for_stack()
+    sig = {"histograms": {}, "samples": {"a": {"color": "red", "label": "A"}, "b": {}}}
+    out = sfs.restyle_samples(sig, ["a:color=tab:green", "b:linestyle=--"])
+    assert out["samples"] == {"a": {"color": "tab:green", "label": "A"},
+                              "b": {"linestyle": "--"}}
+    assert sig["samples"]["a"]["color"] == "red"                 # input untouched
+    for bad in (["nope:color=red"], ["a:color"], ["a=red"]):
+        with pytest.raises(SystemExit):
+            sfs.restyle_samples(sig, bad)
+
+
+def test_signal_for_stack_takes_the_background_axis_label():
+    # boost-histogram refuses to add axes whose labels differ, and a signal
+    # count is labelled "gen-matched" where the background says "isolated".
+    sfs = _import_signal_for_stack()
+
+    def one(sample, label):
+        h = hist.Hist(hist.axis.StrCategory([sample], name="dataset", growth=True),
+                      hist.axis.Regular(6, 0, 6, name="x", label=label),
+                      storage=hist.storage.Weight())
+        h.fill(dataset=sample, x=[1.0])
+        return h
+
+    sig = {"histograms": {"trig_met/csc_cluster_n_src_iso_x": one("sig", "gen-matched")},
+           "hist_defs": {}}
+    bkg = {"trig_met/csc_cluster_n_iso_x": one("bkg", "isolated")}
+    out, mismatched = sfs.relabel(sig, bkg)
+    h = out["histograms"]["trig_met/csc_cluster_n_iso_x"]
+    assert mismatched == [] and h.axes["x"].label == "isolated"
+    assert sig["histograms"]["trig_met/csc_cluster_n_src_iso_x"].axes["x"].label == "gen-matched"
+    merged = bkg["trig_met/csc_cluster_n_iso_x"].copy()
+    merged += h
+    assert sorted(merged.axes["dataset"]) == ["bkg", "sig"]

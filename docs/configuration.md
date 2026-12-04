@@ -72,6 +72,10 @@ configs_mds_src_bkg/          cluster sources: three populations x four event re
 configs_mds_gen, _cosmics, _objects, _trigger, configs_mds_src_signal,
   _src_zerobias, _src_cosmics, configs_dy_noise,
   configs_noise_cleaning      (standalone; the last checks overlay.yaml's cleaning)
+configs_src_bkg_zb, configs_src_signal
+                              (standalone pair, 2026-12-03: configs_mds_src_bkg_zb
+                               written out without extends, and a copy of
+                               configs_mds_src_signal; same expanded definitions)
 ```
 
 What used to be shared is now repeated, so keep it in step by hand when it

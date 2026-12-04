@@ -1,0 +1,4 @@
+# Standalone (extends no other set): clusters gen-matched to an LLP, the six
+# Gen3 signal points.  Created 2026-12-03 as a copy of configs_mds_src_signal
+# (which was already standalone); its background partner is configs_src_bkg_zb.
+description: "Cluster sources: clusters gen-matched to an LLP (signal, standalone)"

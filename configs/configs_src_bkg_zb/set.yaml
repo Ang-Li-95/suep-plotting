@@ -1,0 +1,5 @@
+# Standalone (extends no other set): SM backgrounds with the muon rechits
+# overlaid from ZeroBias 2024, in the three trigger regions.  Created
+# 2026-12-03 from configs_mds_src_bkg_zb + configs_mds_src_bkg; its signal
+# partner is configs_src_signal.
+description: "Cluster sources, SM backgrounds with the muon rechits overlaid from ZeroBias 2024 (standalone)"
