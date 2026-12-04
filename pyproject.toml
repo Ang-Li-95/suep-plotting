@@ -19,6 +19,8 @@ dependencies = [
     "pyyaml",
     # custom/: DBSCAN clustering and the numba kernels of the LLP collection
     "scikit-learn>=1.0",
+    # custom/: Cambridge/Aachen clustering (cluster_algorithm: ca)
+    "fastjet>=3.4",
     "numba>=0.57",
     # root:// inputs: directory listing (processor.py) and reading (uproot)
     "xrootd>=5.6",

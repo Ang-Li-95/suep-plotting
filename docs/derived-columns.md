@@ -44,12 +44,13 @@ its default and its validator.
 
 | Parameter | Default | Meaning |
 |---|---|---|
-| `cluster_eps` | `0.4` | DBSCAN eps — the dR radius in eta-phi, all systems |
-| `cluster_min_samples` | `10` | DBSCAN minimum cluster size, CSC and DT (50 = standard MDS analysis) |
+| `cluster_algorithm` | `dbscan` | `dbscan`, or `ca`: fastjet's Cambridge/Aachen as in CMSSW's `RechitClusterProducer` (each rechit a massless pseudojet at its global position, so the distance is dR in eta-phi) |
+| `cluster_eps` | `0.4` | dR radius in eta-phi, all systems: DBSCAN eps, or the CA jet radius R |
+| `cluster_min_samples` | `10` | CSC and DT: the DBSCAN core-point density, or for CA the minimum number of rechits a cluster keeps (CMSSW `nRechitMin`; 50 = standard MDS analysis) |
 | `rpc_min_samples` | `10` | the same for RPC, which is a sparser system; unused outside `rpc_mode: separate` |
 | `rpc_mode` | `separate` (every study sets `match` in its `columns.yaml`) | what the RPC rechits are for — see below |
 | `match_min_hits` | `10` | cluster ↔ LLP truth match: `matched` := (# rechits sharing one `llpIdx`) ≥ this |
-| `oot_time_cut` | `12.5` | half-width [ns] of the in-time window behind `cluster.ootHitFrac`. 12.5 ns = half a bunch crossing, the standard MDS in-time definition. Only reaches systems with a rechit time, i.e. CSC `Tpeak` |
+| `oot_time_cut` | `12.5` | half-width [ns] of the in-time window behind `cluster.ootHitFrac` (and its `Wire` / `Comb` versions). 12.5 ns = half a bunch crossing, the standard MDS in-time definition. Only reaches systems with a rechit time, i.e. CSC `Tpeak` |
 | `pair_max_hits` | `2000` | an LLP with more matched rechits than this is strided down before the O(N²) pairwise dR matrix is built (multiplicities are far below the cap in practice) |
 | `dr_quantiles` | `[0.5, 0.8, 0.9]` | containment fractions for the per-LLP cone radius → the `dr50`/`dr80`/`dr90` field names |
 | `llpidx_convention` | `genpart` | how the rechit `llpIdx` branch is read: `genpart` (it is the `SUEPGenPart` index, post-Geant4-fix files) or `ordinal` (the ordinal LLP index within the event, pre-fix files) |
@@ -237,8 +238,18 @@ same fields, so the same configs evaluate on background.
 
 ### `events.<sys>Cluster`
 
-DBSCAN clusters of the muon-system rechits, per system, dR metric in eta-phi with
-proper phi wrap-around.
+Clusters of the muon-system rechits, per system, dR metric in eta-phi with
+proper phi wrap-around: DBSCAN, or Cambridge/Aachen with `cluster_algorithm: ca`
+(`custom/clustering.py:cluster_labels`). Every field below is computed the same
+way from the cluster's hits whichever algorithm made it. fastjet itself only
+clusters 4-vectors; the times are taken from the constituent rechits.
+
+- **Position** — `x`, `y`, `z` are the mean hit position and `r` its
+  transverse radius; `eta` / `phi` are the direction of that mean position, as
+  in CMSSW (since 2026-12-04; before, `eta` was the mean of the hits' eta and
+  `phi` their circular mean). `etaSpread` / `phiSpread` are the RMS of the
+  hits' eta / wrapped phi about that direction. The isolation dR
+  (`drMuon` / `drJet`) and the RPC matching use this `eta` / `phi`.
 
 - **Truth match** — a cluster is matched to an LLP when at least
   `match_min_hits` of its rechits carry that LLP's `llpIdx`. On samples without
@@ -253,12 +264,18 @@ proper phi wrap-around.
   the fraction of the cluster's own CSC / DT hits (merged RPC hits left out) in
   station 1, and in chamber code 11 / 12 -- ME1/1 / ME1/2 for CSC, MB1 at
   |wheel| 1 / 2 for DT.
-- **Timing** — on systems whose rechits carry a time (CSC `Tpeak`): `time`,
-  `timeSpread` and `ootHitFrac`, the mean, the RMS and the fraction of hits
-  outside ±`oot_time_cut`. The last two are the out-of-time-pile-up handles;
-  `timeRange` (max − min), the quantile widths `timeWidth90_10` / `84_16` /
-  `75_25` and `ootHitFracM5To25` / `M5To40` (outside the fixed windows
-  [−5, 25] / [−5, 40] ns) are further versions of them. DT
+- **Timing** — on systems whose rechits carry a time (CSC `Tpeak` and
+  `Twire`): `time` is the CMSSW cluster time, the mean of (`Tpeak` + `Twire`)/2;
+  `timeStrip` / `timeWire` are the means of each alone, and
+  `timeWireMinusStrip` / `…Spread` the mean and RMS of `Twire` − `Tpeak`.
+  `timeSpread` and `ootHitFrac` are the RMS of `Tpeak` (the CMSSW
+  `timeSpread`) and the fraction of `Tpeak` outside ±`oot_time_cut`, the
+  out-of-time-pile-up handles; `timeRange` (max − min), the quantile widths
+  `timeWidth90_10` / `84_16` / `75_25` and `ootHitFracM5To25` / `M5To40`
+  (outside the fixed windows [−5, 25] / [−5, 40] ns) are further versions of
+  them. Each of these six has a `Wire` and a `Comb` twin computed from `Twire`
+  and from (`Tpeak` + `Twire`)/2. Without a `Twire` branch, `time` and the
+  wire / comb fields are NaN (no fallback to `Tpeak`). DT
   rechits have no time branch at all; there the equivalent is the RPC content of
   a merged cluster (`rpcBxSpread`, `rpcOutOfTimeFrac`, `nRPCHitsBx0`).
 - **Shape** — hit-count moments across detector layers (`nLayer`,

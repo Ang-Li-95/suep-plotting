@@ -37,6 +37,7 @@ CSC_ETAMIN, CSC_ETAMAX = 0.9, 2.4
 DT_RMIN, DT_RMAX, DT_ZMAX = 380.0, 738.0, 650.0
 
 RPC_MODES = ("separate", "merge", "match")
+CLUSTER_ALGORITHMS = ("dbscan", "ca")
 
 
 # ── Validators ─────────────────────────────────────────────────────
@@ -91,6 +92,7 @@ def quantiles(v):
 
 # ── The schema: parameter -> (default, validator) ──────────────────
 PARAM_SPEC = {
+    "cluster_algorithm":   ("dbscan", one_of(*CLUSTER_ALGORITHMS)),
     "cluster_eps":         (0.4, positive),
     "cluster_min_samples": (10, positive_int),
     "rpc_min_samples":     (10, positive_int),
@@ -193,7 +195,12 @@ def configure(cfg=None) -> Settings:
 DEFAULTS = configure()
 
 
-def _dbscan_params(system, settings):
-    """(eps, min_samples) for one rechit system."""
+def _cluster_params(system, settings):
+    """(eps, min_samples) for one rechit system.
+
+    DBSCAN reads them as its neighbourhood radius and core-point density; CA
+    (``cluster_algorithm: ca``) as the jet radius R in eta-phi and the minimum
+    number of rechits a cluster must have to be kept.
+    """
     key = "rpc_min_samples" if system == "rpc" else "cluster_min_samples"
     return settings["cluster_eps"], settings[key]

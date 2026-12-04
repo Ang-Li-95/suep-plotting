@@ -11,6 +11,7 @@ regions (`csc`, `dt`, `llp`, ...) -- see [configuration.md](configuration.md).
 | --- | --- |
 | `configs_mds` | reco-only cluster properties and shower shapes, incl. ΔR to the closest muon / jet -- fills identically on samples without truth |
 | `configs_mds_minpts50` | the same with the standard MDS DBSCAN minimum cluster size 50 (CSC/DT); `configs_mds` uses 10 |
+| `configs_mds_ca` | `configs_mds` clustered with Cambridge/Aachen (fastjet, as CMSSW's `RechitClusterProducer`) instead of DBSCAN, plus the strip / wire / CMSSW CSC time histograms |
 | `configs_mds_signal` | everything truth-dependent over the (mDark, T) Gen3 grid: the LLP collection, matched / unmatched cluster cuts, the efficiency chain, matched fractions, signal-vs-background overlays |
 | `configs_mds_data` | the reco plots with the isolation cuts, on signal, DY and ZeroBias data |
 
@@ -62,8 +63,8 @@ content (`nRPCHits`, `rpcHitFrac`, `firstSystem`) and the RPC estimate of
 | `rpcOutOfTimeFrac`, `nRPCHitsBx0` | fraction of the cluster's RPC hits outside the in-time BX, and the count inside it |
 
 The BX fields are NaN on a cluster with no RPC hit, which is why their
-variables carry the `<sys>_cluster_has_rpc` cut. The CSC `time` (mean `Tpeak`)
-is unchanged by either mode: the two detectors are on different clocks, so the
+variables carry the `<sys>_cluster_has_rpc` cut. The CSC times (`Tpeak`, `Twire`)
+are unchanged by either mode: the two detectors are on different clocks, so the
 RPC estimate is reported apart rather than averaged in. `rpcHitFrac` is the RPC
 share of the cluster's hits in both modes -- `n / (size + n)` under `match`,
 since matching leaves those hits out of `size`. `firstSystem` is always the
@@ -112,12 +113,18 @@ cluster of a system whose rechits carry a time therefore gets
 
 | field | meaning |
 | --- | --- |
-| `time` | mean rechit time (CSC `Tpeak`) |
-| `timeSpread` | RMS of those times over the cluster |
-| `ootHitFrac` | fraction of them outside ±`oot_time_cut` (12.5 ns by default) |
-| `timeRange` | max − min of those times |
-| `timeWidth90_10`, `timeWidth84_16`, `timeWidth75_25` | quantile widths (90−10 %, 84−16 %, 75−25 %) of those times |
-| `ootHitFracM5To25`, `ootHitFracM5To40` | fraction of them outside the fixed windows [−5, 25] / [−5, 40] ns (edges in time) |
+| `time` | the CMSSW cluster time: mean over the hits of (`Tpeak` + `Twire`)/2 (`RechitClusterProducer`); for a system without a wire time (RPC) the mean of its one rechit time |
+| `timeStrip`, `timeWire` | mean `Tpeak` (cathode strip) / mean `Twire` (anode wire) |
+| `timeWireMinusStrip`, `timeWireMinusStripSpread` | mean and RMS over the hits of `Twire` − `Tpeak` |
+| `timeSpread` | RMS of `Tpeak` over the cluster -- identical to the CMSSW `timeSpread` |
+| `ootHitFrac` | fraction of the `Tpeak` values outside ±`oot_time_cut` (12.5 ns by default) |
+| `timeRange` | max − min of `Tpeak` |
+| `timeWidth90_10`, `timeWidth84_16`, `timeWidth75_25` | quantile widths (90−10 %, 84−16 %, 75−25 %) of `Tpeak` |
+| `ootHitFracM5To25`, `ootHitFracM5To40` | fraction of the `Tpeak` values outside the fixed windows [−5, 25] / [−5, 40] ns (edges in time) |
+| `…Wire`, `…Comb` | the same six spread fields (`timeSpreadWire`, `ootHitFracComb`, …) of `Twire` and of (`Tpeak` + `Twire`)/2 |
+
+`Twire` exists only for CSC. If the ntuple lacks the `Twire` branch, `time`
+and every wire / comb field is NaN; nothing falls back to `Tpeak`.
 
 On **DT** there is no rechit time at all, so the equivalent handle is the RPC
 content of the cluster -- `rpcBxSpread`, `rpcOutOfTimeFrac`, `nRPCHitsBx0` --

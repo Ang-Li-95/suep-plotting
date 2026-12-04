@@ -40,8 +40,8 @@ def test_parameters_override_and_reach_the_helpers():
                                                  "dr_quantiles": [0.5, 0.68]}})
     params = settings.params
     assert params["cluster_eps"] == 0.2
-    assert columns._dbscan_params("csc", settings) == (0.2, 50)
-    assert columns._dbscan_params("rpc", settings) == (0.2, params["rpc_min_samples"])
+    assert columns._cluster_params("csc", settings) == (0.2, 50)
+    assert columns._cluster_params("rpc", settings) == (0.2, params["rpc_min_samples"])
     # dr_quantiles renames the per-LLP cone fields
     assert columns._dr_field_names(settings) == ("drPairMin", "drPairMax", "drMax",
                                         "dr50", "dr68")
@@ -537,6 +537,7 @@ def _csc_rechits(hits):
         "Station": [station], "Chamber": [chamber],
         "IChamber": [[1] * len(hits)],
         "Tpeak": [[5.0] * len(hits)],
+        "Twire": [[15.0] * len(hits)],
     })
 
 
@@ -813,9 +814,9 @@ def test_cluster_time_spread_and_oot_fraction_separate_a_shower_from_pile_up():
 
 def test_time_range_widths_and_asymmetric_oot_windows():
     import numpy as np
-    from custom.clustering import _hit_time
+    from custom.clustering import _spread
     t = np.array([-10.0, 0.0, 10.0, 20.0, 30.0, np.nan])   # NaN is ignored
-    out = _hit_time(t, oot_cut=12.5)
+    out = _spread(t, 12.5, "")
 
     assert out["timeRange"] == pytest.approx(40.0)
     assert out["timeWidth90_10"] == pytest.approx(
@@ -824,8 +825,133 @@ def test_time_range_widths_and_asymmetric_oot_windows():
     # [-5, 25]: -10 and 30 are out; [-5, 40]: only -10.  Edges are in time.
     assert out["ootHitFracM5To25"] == pytest.approx(2 / 5)
     assert out["ootHitFracM5To40"] == pytest.approx(1 / 5)
-    assert _hit_time(np.array([-5.0, 25.0]), 12.5)["ootHitFracM5To25"] == 0.0
-    assert np.isnan(_hit_time(np.array([np.nan]), 12.5)["timeRange"])
+    assert _spread(np.array([-5.0, 25.0]), 12.5, "")["ootHitFracM5To25"] == 0.0
+    assert np.isnan(_spread(np.array([np.nan]), 12.5, "")["timeRange"])
+    # The suffix names the family.
+    assert _spread(t, 12.5, "Wire")["timeRangeWire"] == pytest.approx(40.0)
+
+
+# ── CSC cluster times: strip, wire and the CMSSW (Tpeak+Twire)/2 ──────────
+
+def test_cluster_times_follow_the_cmssw_definition():
+    """time = mean (Tpeak+Twire)/2, timeSpread = RMS of Tpeak (CMSSW's too)."""
+    import numpy as np
+    from custom.clustering import _hit_time
+    strip = np.array([0.0, 10.0, 20.0, 30.0])
+    wire = np.array([20.0, 20.0, 40.0, 40.0])
+    out = _hit_time(strip, wire, 12.5, has_wire=True)
+
+    assert out["time"] == pytest.approx(np.mean((strip + wire) / 2))   # 22.5
+    assert out["timeStrip"] == pytest.approx(15.0)
+    assert out["timeWire"] == pytest.approx(30.0)
+    assert out["timeSpread"] == pytest.approx(np.std(strip))
+    assert out["timeSpreadWire"] == pytest.approx(10.0)
+    assert out["timeSpreadComb"] == pytest.approx(np.std((strip + wire) / 2))
+    assert out["timeWireMinusStrip"] == pytest.approx(15.0)
+    assert out["timeWireMinusStripSpread"] == pytest.approx(np.std(wire - strip))
+    assert out["ootHitFracWire"] == pytest.approx(1.0)        # all |t| > 12.5
+
+
+def test_a_missing_wire_time_leaves_only_the_strip_fields():
+    """No Twire: CMSSW time and wire fields are NaN, never a Tpeak fallback."""
+    import numpy as np
+    from custom.clustering import _hit_time
+    strip = np.array([0.0, 10.0])
+    out = _hit_time(strip, np.full(2, np.nan), 12.5, has_wire=True)
+
+    assert out["timeStrip"] == pytest.approx(5.0)
+    assert out["timeSpread"] == pytest.approx(5.0)
+    for f in ("time", "timeWire", "timeSpreadWire", "timeSpreadComb",
+              "timeWireMinusStrip", "timeWireMinusStripSpread"):
+        assert np.isnan(out[f]), f
+
+
+def test_a_system_without_wires_keeps_its_one_time_as_time():
+    import numpy as np
+    from custom.clustering import _hit_time
+    out = _hit_time(np.array([4.0, 6.0]), np.full(2, np.nan), 12.5, has_wire=False)
+    assert out["time"] == out["timeStrip"] == pytest.approx(5.0)
+    assert np.isnan(out["timeWire"])
+
+
+def test_csc_clusters_carry_the_wire_time_from_the_rechits():
+    hits = [(200.0, 0.0, 700.0, 2, 21)] * 6       # Tpeak 5, Twire 15 per hit
+    c = columns._cluster_system(_csc_rechits(hits), "Tpeak", eps=0.4,
+                                min_samples=3, settings=DEFAULTS)[0]
+    assert c.timeStrip[0] == pytest.approx(5.0)
+    assert c.timeWire[0] == pytest.approx(15.0)
+    assert c.time[0] == pytest.approx(10.0)
+    assert c.timeWireMinusStrip[0] == pytest.approx(10.0)
+
+
+# ── Cambridge/Aachen (fastjet) clustering ────────────────────────────────
+
+def _xyz(eta, phi, r=500.0):
+    """Global positions of hits at (eta, phi) on a cylinder of radius r."""
+    import numpy as np
+    eta, phi = np.asarray(eta, float), np.asarray(phi, float)
+    return r * np.cos(phi), r * np.sin(phi), r * np.sinh(eta)
+
+
+def test_ca_finds_separated_blobs_and_drops_small_ones():
+    import numpy as np
+    from custom.clustering import ca_labels
+    rng = np.random.default_rng(1)
+    eta = np.r_[1.5 + 0.02 * rng.standard_normal(8),     # blob A: 8 hits
+                -1.0 + 0.02 * rng.standard_normal(5),    # blob B: 5 hits
+                0.0]                                     # a lone hit
+    phi = np.r_[0.5 + 0.02 * rng.standard_normal(8),
+                2.5 + 0.02 * rng.standard_normal(5), -2.0]
+    labels = ca_labels(*_xyz(eta, phi), r_param=0.4, min_size=3)
+
+    assert set(labels[:8]) == {0}        # largest cluster gets label 0
+    assert set(labels[8:13]) == {1}
+    assert labels[13] == -1              # below min_size
+    # min_size above blob B drops it too.
+    labels = ca_labels(*_xyz(eta, phi), r_param=0.4, min_size=6)
+    assert set(labels[8:]) == {-1} and set(labels[:8]) == {0}
+
+
+def test_ca_distance_wraps_around_phi():
+    import numpy as np
+    from custom.clustering import ca_labels
+    eta = np.full(6, 1.2)
+    phi = np.array([3.10, 3.12, 3.14, -3.14, -3.12, -3.10])
+    labels = ca_labels(*_xyz(eta, phi), r_param=0.4, min_size=3)
+    assert set(labels) == {0}
+
+
+def test_ca_with_too_few_hits_returns_all_unclustered():
+    import numpy as np
+    from custom.clustering import ca_labels
+    assert list(ca_labels(*_xyz([1.0, 1.0], [0.0, 0.0]), 0.4, 3)) == [-1, -1]
+    assert len(ca_labels(np.zeros(0), np.zeros(0), np.zeros(0), 0.4, 3)) == 0
+
+
+def test_cluster_algorithm_must_be_dbscan_or_ca():
+    with pytest.raises(ValueError, match="cluster_algorithm"):
+        columns.configure({"parameters": {"cluster_algorithm": "kt"}})
+    assert columns.configure()[0]["cluster_algorithm"] == "dbscan"
+    assert columns.configure(
+        {"parameters": {"cluster_algorithm": "ca"}})[0]["cluster_algorithm"] == "ca"
+
+
+def test_ca_clusters_have_the_same_fields_as_dbscan_ones():
+    ak = pytest.importorskip("awkward")
+    hits = [(200.0, 0.0, 700.0, 2, 21)] * 6 + [(0.0, 300.0, -500.0, 1, 11)] * 4
+    csc = _csc_rechits(hits)
+    events = ak.zip({"cscRechits": csc, "dtRecHits": _empty_dt(),
+                     "rpcRecHits": _rpc_rechits(0, 0.0, 0.0, 1, [])},
+                    depth_limit=1)
+    base = {"cluster_min_samples": 3, "rpc_mode": "match"}
+    db = columns.derive(events, columns.configure(
+        {"parameters": base, "steps": ["clusters"]}))
+    ca = columns.derive(events, columns.configure(
+        {"parameters": {**base, "cluster_algorithm": "ca"}, "steps": ["clusters"]}))
+
+    assert ca.cscCluster.fields == db.cscCluster.fields
+    assert sorted(ak.to_list(ca.cscCluster.size[0])) == [4, 6]
+    assert sorted(ak.to_list(db.cscCluster.size[0])) == [4, 6]
 
 
 def test_the_in_time_window_is_configurable():
@@ -1031,3 +1157,22 @@ def test_an_rpc_hit_dates_only_its_nearest_cluster():
 
     got = columns._match_rpc(clusters, rpc, 10.0, "csc")   # eps large enough for both
     assert sorted(ak.to_list(ak.flatten(got.nRPCHits))) == [0, 3]
+
+
+def test_cluster_direction_is_that_of_the_mean_position():
+    """eta/phi of the mean (x, y, z), as CMSSW -- not the mean of the hit eta."""
+    import numpy as np
+    from custom.clustering import _position
+    x = np.array([100.0, 300.0]); y = np.zeros(2); z = np.array([100.0, 900.0])
+    eta = np.arcsinh(z / np.hypot(x, y)); phi = np.arctan2(y, x)
+    out = _position(eta, phi, x, y, z)
+
+    assert out["eta"] == pytest.approx(np.arcsinh(500.0 / 200.0))
+    assert out["eta"] != pytest.approx(eta.mean())
+    assert out["etaSpread"] == pytest.approx(
+        np.sqrt(np.mean((eta - out["eta"]) ** 2)))
+    # Hits either side of +-pi: the direction is at pi, not 0.
+    x2 = np.array([-500.0, -500.0]); y2 = np.array([10.0, -10.0]); z2 = np.zeros(2)
+    out2 = _position(np.zeros(2), np.arctan2(y2, x2), x2, y2, z2)
+    assert abs(out2["phi"]) == pytest.approx(np.pi)
+    assert out2["phiSpread"] == pytest.approx(np.arctan2(10.0, 500.0))

@@ -43,7 +43,7 @@ trig_csc: {label: HLT_CscCluster_Loose, expression: events.HLT.CscCluster_Loose}
 csc_cluster_not_all_me11: {label: 'ME1/1 fraction < 1', expression: events.cscCluster.chamber11Frac < 1}
 csc_cluster_time_m5_40:
   label: 'mean $t_{\mathrm{peak}} \in [-5, 40]$ ns'
-  expression: (events.cscCluster.time >= -5) & (events.cscCluster.time <= 40)
+  expression: (events.cscCluster.timeStrip >= -5) & (events.cscCluster.timeStrip <= 40)
 dt_cluster_rpc_bx_0_2:
   label: 'mean RPC BX $\in [0, 2]$'
   expression: (events.dtCluster.rpcBx >= 0) & (events.dtCluster.rpcBx <= 2)

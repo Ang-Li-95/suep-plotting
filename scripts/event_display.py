@@ -1,10 +1,11 @@
-"""r-z event display of the muon-system rechits, coloured by DBSCAN cluster.
+"""r-z event display of the muon-system rechits, coloured by cluster.
 
 One figure per event: every CSC/DT rechit is drawn at its global (|z|, r) over
-the chamber layout (:func:`drawRZ`), hits belonging to the same DBSCAN cluster
-share a colour, hits DBSCAN calls noise are light grey.  The clustering is the
-analysis's own (``custom.clustering.dbscan_labels``, the function the cluster
-collections are built from), so the shapes on the display are the objects the
+the chamber layout (:func:`drawRZ`), hits belonging to the same cluster
+share a colour, unclustered hits are light grey.  The clustering is the
+analysis's own (``custom.clustering.cluster_labels`` with the set's
+``cluster_algorithm``, DBSCAN or CA -- the function the cluster collections
+are built from), so the shapes on the display are the objects the
 cluster histograms are filled from -- pass ``-c <config set>`` to pick up that
 set's ``columns.yaml`` parameters and samples.  RPC is not drawn, so a set with
 ``rpc_mode: merge`` (RPC rechits clustered in with CSC/DT) is refused.
@@ -42,7 +43,7 @@ sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "src"))
 
 import custom.columns as columns  # noqa: E402
-from custom.clustering import dbscan_labels  # noqa: E402
+from custom.clustering import cluster_labels  # noqa: E402
 from suep_plot.config import load_config_file  # noqa: E402
 from suep_plot.configset import load_columns_config  # noqa: E402
 from suep_plot.inputs import load_samples, resolve_sample_files  # noqa: E402
@@ -63,7 +64,7 @@ OTHER_HIT = dict(marker="x", s=16, linewidths=0.9, alpha=0.85)
 
 
 def read_event(arrays, i, systems, settings):
-    """Flat per-system numpy arrays for one event, with the DBSCAN labels."""
+    """Flat per-system numpy arrays for one event, with the cluster labels."""
     out = {}
     for sys_ in systems:
         coll = SYSTEMS[sys_]["coll"]
@@ -73,8 +74,11 @@ def read_event(arrays, i, systems, settings):
         if f"{coll}_llpIdx" in arrays.fields:
             hits.update({b: ak.to_numpy(arrays[f"{coll}_{b}"][i])
                          for b in TRUTH_BRANCHES})
-        eps, min_samples = columns._dbscan_params(sys_, settings)
-        hits["label"] = dbscan_labels(hits["Eta"], hits["Phi"], eps, min_samples)
+        eps, min_samples = columns._cluster_params(sys_, settings)
+        hits["label"] = cluster_labels(
+            {"eta": hits["Eta"], "phi": hits["Phi"], "x": hits["X"],
+             "y": hits["Y"], "z": hits["Z"]},
+            eps, min_samples, settings["cluster_algorithm"])
         out[sys_] = hits
     return out
 
@@ -291,8 +295,9 @@ def main():
         p.error("this config set uses rpc_mode: merge -- the analysis clusters the "
                 "RPC rechits in with CSC/DT, which this display (CSC/DT only) "
                 "cannot reproduce. Use a set with rpc_mode match or separate.")
-    eps, min_samples = columns._dbscan_params("csc", settings)
-    print(f"DBSCAN: eps={eps}, min_samples={min_samples} (CSC/DT), "
+    eps, min_samples = columns._cluster_params("csc", settings)
+    print(f"{settings['cluster_algorithm'].upper()}: eps/R={eps}, "
+          f"min_samples={min_samples} (CSC/DT), "
           f"match_min_hits={settings['match_min_hits']}")
 
     systems = [s.strip() for s in args.systems.split(",") if s.strip()]

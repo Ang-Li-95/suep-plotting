@@ -30,3 +30,6 @@ dependencies:
   - pyyaml=6.0.3
   - pytest=9.2.0
   - pip
+  - pip:
+      # CA clustering (cluster_algorithm: ca); the scikit-hep wheel bundles FastJet
+      - fastjet==3.5.2.0

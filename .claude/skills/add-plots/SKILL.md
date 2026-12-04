@@ -380,12 +380,16 @@ the old names.
   fields `pt eta phi mass energy decayR decayZ Llab betagamma ctau inCSC inDT
   inRPC nHitsCSC nHitsDT nHitsRPC nHitsTotal recoCSC recoDT recoRPC reco gidx
   lidx`. It exists only in sets with the gen steps (`configs_mds_signal`, `_gen`, `_rpcmerge`, `configs_mds_src_signal`).
-- `events.cscCluster` and `events.dtCluster` are DBSCAN clusters of rechits,
+- `events.cscCluster` and `events.dtCluster` are DBSCAN (or, with
+  `cluster_algorithm: ca`, fastjet Cambridge/Aachen) clusters of rechits,
   with the fields:
   - `size eta phi x y z r etaSpread phiSpread rSpread zSpread nStation
     stationSpan avgStation maxStationFrac`, the `nLayer...` / `nZLayer...`
-    families, `nMatchedHits matchedLLPIdx matched hasTruth time` (time: CSC
-    only in practice);
+    families, `nMatchedHits matchedLLPIdx matched hasTruth`;
+  - CSC times: `time` = CMSSW mean (Tpeak+Twire)/2, `timeStrip`, `timeWire`,
+    `timeWireMinusStrip(Spread)`, the Tpeak spreads `timeSpread ootHitFrac
+    timeRange timeWidth* ootHitFracM5To*` and their `Wire` / `Comb` twins.
+    The in-time cut is on `timeStrip`;
   - the RPC content `nRPCHits`, `rpcBx`, `rpcBxSpread`, ...;
   - `drMuon` / `drJet`: the dR from the cluster centroid to the closest
     *selected* Muon / Jet. The value is 999 (`NO_OBJECT_DR`) when the event
@@ -408,7 +412,7 @@ the old names.
     MC only, and rebuilds the Type-1 `PuppiMET`. `events.Jet.pt` and
     `events.PuppiMET.pt` are therefore already corrected.
 - **Fill-time knobs** live in the set's `columns.yaml`:
-  - `parameters:` takes `cluster_eps`, `cluster_min_samples`,
+  - `parameters:` takes `cluster_algorithm`, `cluster_eps`, `cluster_min_samples`,
     `rpc_min_samples`, `rpc_mode`, `match_min_hits`, `oot_time_cut`,
     `pair_max_hits`, `dr_quantiles`, `llpidx_convention`, `jerc`, `jerc_era`,
     `jerc_algo` and `jerc_data_tag`;

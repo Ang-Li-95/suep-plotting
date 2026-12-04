@@ -1,8 +1,14 @@
-"""DBSCAN clustering of the muon-system rechits.
+"""Clustering of the muon-system rechits: DBSCAN or Cambridge/Aachen (fastjet).
+
+``cluster_algorithm`` picks the per-event labelling (:func:`cluster_labels`):
+DBSCAN in the eta-phi dR metric, or the Cambridge/Aachen algorithm of fastjet
+as in CMSSW's ``RechitClusterProducer`` (each rechit a massless pseudojet at
+its global position, so the CA distance is also dR in eta-phi).  Everything
+built from the labels -- position, shape, time, truth match -- is the same
+for both.
 
 :func:`_cluster_system` turns one rechit collection into a jagged record array
-of clusters (dR metric in eta-phi, per-cluster shape/position/truth-match
-fields).  :func:`_cluster_merged` does the same for *several* collections
+of clusters (per-cluster shape/position/time/truth-match fields).  :func:`_cluster_merged` does the same for *several* collections
 clustered together -- the RPC-merged configuration, where the barrel RPC
 rechits join the DT ones and the endcap RPC rechits join the CSC ones, so that
 an LLP shower crossing both systems becomes a single cluster.  The
@@ -136,12 +142,19 @@ def _flat_hits(rechits, timefield, system):
         "source": np.full(n, SOURCE_CODES[system], dtype=np.int64),
         "time": (flat(timefield) if timefield is not None
                  else np.full(n, np.nan)),
+        # CSC anode (wire) time, the second half of the CMSSW cluster time.
+        # NaN if the ntuple lacks the branch, which leaves the CMSSW ``time``
+        # and the wire fields NaN rather than quietly falling back to Tpeak.
+        "twire": (flat("Twire") if system == "csc" and "Twire" in fields
+                  else np.full(n, np.nan)),
         # RPC-only timing extras; NaN everywhere else, so the merged arrays
         # have one dtype and the RPC-time estimate below just masks on source.
         "timeError": (flat("TimeError") if "TimeError" in fields
                       else np.full(n, np.nan)),
         "bx": (flat("Bx") if "Bx" in fields else np.full(n, np.nan)),
         "has_time": timefield is not None,
+        # Only CSC rechits have a wire time; see _hit_time.
+        "has_wire": system == "csc",
         "has_truth": has_truth,
     }
 
@@ -149,8 +162,8 @@ def _flat_hits(rechits, timefield, system):
 # Per-hit arrays of _flat_hits that _merge_hits concatenates (the rest are
 # scalars or the per-event counts).
 _HIT_ARRAYS = ("eta", "phi", "x", "y", "z", "dist", "station", "layerkey",
-               "zlayerkey", "chamber", "llpidx", "source", "time", "timeError",
-               "bx")
+               "zlayerkey", "chamber", "llpidx", "source", "time", "twire",
+               "timeError", "bx")
 
 
 def _merge_hits(components):
@@ -206,6 +219,7 @@ def _merge_hits(components):
     # that is the field the historical ``time`` means -- CSC Tpeak.  The RPC
     # hits are dated separately, by the rpcBx* fields.
     merged["has_time"] = components[0]["has_time"]
+    merged["has_wire"] = components[0]["has_wire"]
     merged["has_truth"] = all(c["has_truth"] for c in components)
     return merged
 
@@ -222,7 +236,7 @@ def _match_rpc(clusters, rpc, eps, system):
     The clustering stays the single-system one; the RPC rechits are associated
     to the finished clusters afterwards: every hit within *eps* in dR of a
     cluster centroid, assigned to its nearest cluster so no hit dates two
-    showers.  RPC therefore adds nothing to the DBSCAN density.
+    showers.  RPC therefore adds nothing to the clustering.
 
     The fields are :data:`RPC_CLUSTER_FIELDS`, as for a merged cluster.
     ``rpcHitFrac`` is the RPC share of the hits in both modes: n / (size + n)
@@ -298,10 +312,8 @@ def _rpc_time(bx):
 def dbscan_labels(eta, phi, eps, min_samples):
     """DBSCAN labels of one event's rechits (-1 = noise), in the eta-phi dR metric.
 
-    The one implementation of the per-event clustering: :func:`_cluster_hits`
-    builds its cluster records from these labels, and scripts/event_display.py
-    colours the hits by them, so the display shows exactly the analysis's
-    clusters.  The distance matrix is precomputed to handle the phi
+    Reached through :func:`cluster_labels` (``cluster_algorithm: dbscan``).
+    The distance matrix is precomputed to handle the phi
     wrap-around (see docs/known-issues.md for its memory cost).
     """
     from sklearn.cluster import DBSCAN
@@ -313,6 +325,52 @@ def dbscan_labels(eta, phi, eps, min_samples):
     dmat = np.sqrt((eta[:, None] - eta[None, :]) ** 2 + dphi ** 2)
     return DBSCAN(eps=eps, min_samples=min_samples,
                   metric="precomputed").fit_predict(dmat)
+
+
+def ca_labels(x, y, z, r_param, min_size):
+    """Cambridge/Aachen labels of one event's rechits (-1 = not in a kept cluster).
+
+    The clustering of CMSSW's ``RechitClusterProducer`` (the ca4CSC/DT
+    rechit clusters): each rechit is a massless pseudojet (x, y, z, |r|), so
+    its rapidity is its pseudorapidity and the CA distance is dR in eta-phi
+    (phi wrap-around included).  Every inclusive jet (no pT cut) is a
+    candidate; those with fewer than *min_size* rechits are dropped, like
+    CMSSW's ``nRechitMin``.  Clusters are numbered by size, largest first
+    (ties: lowest hit index first), so the labels do not depend on fastjet's
+    jet order.
+    """
+    import fastjet
+
+    labels = np.full(len(x), -1, dtype=np.int64)
+    if len(x) < min_size:
+        return labels
+    hits = ak.zip({"px": x, "py": y, "pz": z,
+                   "E": np.sqrt(x ** 2 + y ** 2 + z ** 2)})
+    sequence = fastjet.ClusterSequence(
+        hits, fastjet.JetDefinition(fastjet.cambridge_algorithm, r_param))
+    members = [np.asarray(m, dtype=np.int64)
+               for m in sequence.constituent_index(0.0).to_list()]
+    kept = sorted((m for m in members if len(m) >= min_size),
+                  key=lambda m: (-len(m), m.min()))
+    for k, m in enumerate(kept):
+        labels[m] = k
+    return labels
+
+
+def cluster_labels(hits, eps, min_samples, algorithm):
+    """Per-event cluster labels with the configured algorithm (-1 = unclustered).
+
+    *hits* holds one event's flat ``eta``/``phi``/``x``/``y``/``z`` arrays.
+    For ``dbscan``, *eps* / *min_samples* are the DBSCAN radius and core
+    density; for ``ca`` the jet radius R and the minimum cluster size.  Used
+    by :func:`_cluster_hits` and scripts/event_display.py, so the display
+    shows exactly the analysis's clusters.
+    """
+    if algorithm == "dbscan":
+        return dbscan_labels(hits["eta"], hits["phi"], eps, min_samples)
+    if algorithm == "ca":
+        return ca_labels(hits["x"], hits["y"], hits["z"], eps, min_samples)
+    raise ValueError(f"unknown cluster_algorithm {algorithm!r}")
 
 
 # ── the fields of one cluster ──────────────────────────────────────
@@ -333,8 +391,14 @@ _TIME_WIDTHS = {"timeWidth90_10": (10, 90), "timeWidth84_16": (16, 84),
 # time outside the closed window.  Unlike ootHitFrac (+-oot_time_cut) these
 # are fixed, so their histograms are comparable across sets.
 _OOT_WINDOWS = {"ootHitFracM5To25": (-5.0, 25.0), "ootHitFracM5To40": (-5.0, 40.0)}
-_TIME_FIELDS = ("time", "timeSpread", "ootHitFrac", "timeRange",
-                *_TIME_WIDTHS, *_OOT_WINDOWS)
+# The spread-type fields of one time definition; the strip (Tpeak) family has
+# no suffix, the wire (Twire) one "Wire", the CMSSW (Tpeak+Twire)/2 one "Comb".
+_SPREAD_FIELDS = ("timeSpread", "ootHitFrac", "timeRange", *_TIME_WIDTHS,
+                  *_OOT_WINDOWS)
+_TIME_SUFFIXES = {"strip": "", "wire": "Wire", "comb": "Comb"}
+_TIME_FIELDS = ("time", "timeStrip", "timeWire",
+                "timeWireMinusStrip", "timeWireMinusStripSpread",
+                *(f + sfx for sfx in _TIME_SUFFIXES.values() for f in _SPREAD_FIELDS))
 
 # Fields that are not float64.
 _FIELD_DTYPES = {
@@ -369,20 +433,27 @@ def _cluster_fields(has_time: bool, merged: bool) -> list:
 def _position(eta, phi, x, y, z) -> dict:
     """Size, centroid and spread of a cluster.
 
-    phi is averaged on the circle, so hits either side of +-pi give a centroid
-    between them and not at 0.
+    The centroid is the mean hit position (x, y, z), and ``eta`` / ``phi`` are
+    the direction of that point, as in CMSSW's ``RechitClusterProducer``.
+    phi therefore needs no special care at +-pi.  ``etaSpread`` /
+    ``phiSpread`` are the RMS of the hits' eta / (wrapped) phi about that
+    centroid direction.
     """
-    cphi = np.arctan2(np.sin(phi).sum(), np.cos(phi).sum())
+    mx, my, mz = x.mean(), y.mean(), z.mean()
+    rho = np.hypot(mx, my)
+    with np.errstate(divide="ignore"):
+        ceta = np.arcsinh(mz / rho)
+    cphi = np.arctan2(my, mx)
     dphi = (phi - cphi + np.pi) % (2 * np.pi) - np.pi
     return {
         "size": len(eta),
-        "eta": float(eta.mean()),
+        "eta": float(ceta),
         "phi": float(cphi),
-        "x": float(x.mean()),
-        "y": float(y.mean()),
-        "z": float(z.mean()),
-        "r": float(np.hypot(x.mean(), y.mean())),
-        "etaSpread": float(eta.std()),
+        "x": float(mx),
+        "y": float(my),
+        "z": float(mz),
+        "r": float(rho),
+        "etaSpread": float(np.sqrt(np.mean((eta - ceta) ** 2))),
         "phiSpread": float(np.sqrt(np.mean(dphi ** 2))),
         "rSpread": float(np.hypot(x, y).std()),
         "zSpread": float(z.std()),
@@ -480,23 +551,21 @@ def _truth_match(llpidx, match_min_hits: int) -> tuple[dict, np.ndarray, np.ndar
             "nMatchedLLP": n_clearing}, all_idx, all_hits
 
 
-def _hit_time(time, oot_cut: float) -> dict:
-    """Mean, spread and out-of-time fraction of the cluster's rechit times.
+def _spread(t, oot_cut: float, suffix: str) -> dict:
+    """Spread and out-of-time fractions of one set of hit times (NaN if empty).
 
     The spread separates a real shower (every hit from the same particle, so
-    one time) from a cluster DBSCAN built out of unrelated in-time and
-    out-of-time hits; ``ootHitFrac`` says how much of it sits outside
-    +-*oot_cut*.  ``timeRange`` (max - min) and the ``timeWidth*`` quantile
-    widths are spreads less (or, for the range, more) sensitive to a few
-    stray hits than the RMS; the ``ootHitFracM5To*`` fields are the
-    out-of-time fraction for the asymmetric windows of ``_OOT_WINDOWS``.
-    NaN throughout if no hit has a time.
+    one time) from a cluster built out of unrelated in-time and out-of-time
+    hits; ``ootHitFrac`` says how much of it sits outside +-*oot_cut*.
+    ``timeRange`` (max - min) and the ``timeWidth*`` quantile widths are
+    spreads less (or, for the range, more) sensitive to a few stray hits than
+    the RMS; the ``ootHitFracM5To*`` fields are the out-of-time fraction for
+    the asymmetric windows of ``_OOT_WINDOWS``.  *suffix* names the family.
     """
-    t = time[np.isfinite(time)]
+    t = t[np.isfinite(t)]
     if not len(t):
-        return dict.fromkeys(_TIME_FIELDS, np.nan)
-    out = {"time": float(t.mean()),
-           "timeSpread": float(t.std()),
+        return {f + suffix: np.nan for f in _SPREAD_FIELDS}
+    out = {"timeSpread": float(t.std()),
            "ootHitFrac": float((np.abs(t) > oot_cut).mean()),
            "timeRange": float(t.max() - t.min())}
     for field, (lo, hi) in _TIME_WIDTHS.items():
@@ -504,6 +573,38 @@ def _hit_time(time, oot_cut: float) -> dict:
         out[field] = float(q_hi - q_lo)
     for field, (lo, hi) in _OOT_WINDOWS.items():
         out[field] = float(((t < lo) | (t > hi)).mean())
+    return {f + suffix: v for f, v in out.items()}
+
+
+def _mean(t) -> float:
+    t = t[np.isfinite(t)]
+    return float(t.mean()) if len(t) else np.nan
+
+
+def _hit_time(strip, wire, oot_cut: float, has_wire: bool) -> dict:
+    """The cluster times from its rechits' strip (Tpeak) and wire (Twire) times.
+
+    ``time`` is the CMSSW cluster time, the mean over hits of
+    (Tpeak + Twire)/2 (``RechitClusterProducer``); ``timeStrip`` / ``timeWire``
+    are the means of each alone.  ``timeSpread`` (strip family) equals the
+    CMSSW ``timeSpread``: the RMS of Tpeak about its mean.  The "Wire" and
+    "Comb" families are the same spreads of Twire and of (Tpeak + Twire)/2;
+    ``timeWireMinusStrip(Spread)`` the mean and RMS of Twire - Tpeak per hit.
+
+    A system without a wire readout (RPC, *has_wire* False) has one time: it
+    is ``time`` and ``timeStrip``, and the wire and combined fields are NaN.
+    A hit missing a time is left out of every quantity that needs it.
+    """
+    comb = (strip + wire) / 2
+    diff = wire - strip
+    out = {"time": _mean(comb) if has_wire else _mean(strip),
+           "timeStrip": _mean(strip),
+           "timeWire": _mean(wire),
+           "timeWireMinusStrip": _mean(diff)}
+    d = diff[np.isfinite(diff)]
+    out["timeWireMinusStripSpread"] = float(d.std()) if len(d) else np.nan
+    for name, t in (("strip", strip), ("wire", wire), ("comb", comb)):
+        out.update(_spread(t, oot_cut, _TIME_SUFFIXES[name]))
     return out
 
 
@@ -518,8 +619,8 @@ def _rpc_content(source, bx, first: int) -> dict:
             **_rpc_time(rpc_bx)}
 
 
-def _one_cluster(c: dict, has_truth: bool, has_time: bool, merged: bool,
-                 primary_code: int, settings) -> tuple[dict, np.ndarray, np.ndarray]:
+def _one_cluster(c: dict, has_truth: bool, has_time: bool, has_wire: bool,
+                 merged: bool, primary_code: int, settings) -> tuple[dict, np.ndarray, np.ndarray]:
     """Every field of one cluster, from the arrays *c* of its hits."""
     row = _position(c["eta"], c["phi"], c["x"], c["y"], c["z"])
     row.update(_stations(c["station"]))
@@ -532,25 +633,27 @@ def _one_cluster(c: dict, has_truth: bool, has_time: bool, merged: bool,
     truth, all_idx, all_hits = _truth_match(c["llpidx"], settings["match_min_hits"])
     row.update(truth, hasTruth=has_truth)
     if has_time:
-        # ``time`` is the primary system's time only (CSC Tpeak): the RPC hits
-        # a merged cluster picked up are on a different clock and are dated
-        # apart, by the rpcBx* fields.
-        time = c["time"][c["source"] == primary_code] if merged else c["time"]
-        row.update(_hit_time(time, settings["oot_time_cut"]))
+        # The times are the primary system's only (CSC Tpeak/Twire): the RPC
+        # hits a merged cluster picked up are on a different clock and are
+        # dated apart, by the rpcBx* fields.
+        mine = c["source"] == primary_code if merged else slice(None)
+        row.update(_hit_time(c["time"][mine], c["twire"][mine],
+                             settings["oot_time_cut"], has_wire))
     if merged:
         row.update(_rpc_content(c["source"], c["bx"], first))
     return row, all_idx, all_hits
 
 
 def _cluster_hits(hits, eps, min_samples, settings, merged=False):
-    """DBSCAN one (possibly merged) flat hit collection -> cluster records.
+    """Cluster one (possibly merged) flat hit collection -> cluster records.
 
     ``hits`` is a :func:`_flat_hits` dict, or several of them run through
     :func:`_merge_hits`; ``merged`` adds the fields that only mean something
     when more than one system went in (the RPC timing estimate, the RPC hit
     content and which system the innermost hit came from).  A system with a
-    rechit time (CSC ``Tpeak``) gets ``time`` / ``timeSpread`` /
-    ``ootHitFrac`` from it.
+    rechit time gets the time fields of :func:`_hit_time` (CSC: Tpeak and
+    Twire).  The labelling is :func:`cluster_labels` with
+    ``settings["cluster_algorithm"]``.
 
     Events are processed as slices of the flat arrays; what is computed per
     cluster is in :func:`_one_cluster`.
@@ -558,6 +661,8 @@ def _cluster_hits(hits, eps, min_samples, settings, merged=False):
     counts = hits["counts"]
     offsets = np.concatenate([[0], np.cumsum(counts)])
     has_time, has_truth = hits["has_time"], hits["has_truth"]
+    has_wire = hits["has_wire"]
+    algorithm = settings["cluster_algorithm"]
 
     fields = _cluster_fields(has_time, merged)
     out = {f: [] for f in fields}
@@ -570,13 +675,14 @@ def _cluster_hits(hits, eps, min_samples, settings, merged=False):
             continue
         s = slice(offsets[i], offsets[i + 1])
         event = {name: hits[name][s] for name in _HIT_ARRAYS}
-        labels = dbscan_labels(event["eta"], event["phi"], eps, min_samples)
+        labels = cluster_labels(event, eps, min_samples, algorithm)
         nclu[i] = labels.max() + 1
         for k in range(nclu[i]):
             in_cluster = labels == k
             cluster = {name: values[in_cluster] for name, values in event.items()}
-            row, idx, n_hits = _one_cluster(cluster, has_truth, has_time, merged,
-                                            hits["code"], settings)
+            row, idx, n_hits = _one_cluster(cluster, has_truth, has_time,
+                                            has_wire, merged, hits["code"],
+                                            settings)
             for f in fields:
                 out[f].append(row[f])
             all_idx.append(idx)
@@ -597,13 +703,13 @@ def _cluster_hits(hits, eps, min_samples, settings, merged=False):
 
 
 def _cluster_system(rechits, timefield, eps, min_samples, settings, system="csc"):
-    """DBSCAN-cluster one rechit system -> jagged record array of clusters."""
+    """Cluster one rechit system -> jagged record array of clusters."""
     return _cluster_hits(_flat_hits(rechits, timefield, system), eps,
                          min_samples, settings)
 
 
 def _cluster_merged(components, eps, min_samples, settings):
-    """DBSCAN-cluster several rechit collections together.
+    """Cluster several rechit collections together.
 
     ``components`` is a list of ``(rechits, timefield, system)``; the first
     entry is the primary system, which names the resulting collection and

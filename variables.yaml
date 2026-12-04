@@ -57,12 +57,32 @@ csc_cluster_rpc_out_of_time_frac: {expression: events.cscCluster.rpcOutOfTimeFra
 csc_cluster_rpc_time_from_bx: {expression: events.cscCluster.rpcBx * 25, bins: [40, -100, 100], label: 'CSC cluster RPC time from BX [ns]'}
 csc_cluster_size: {expression: events.cscCluster.size, bins: [50, 0, 500], label: 'CSC cluster $N_{\mathrm{hits}}$', log_y: true}
 csc_cluster_station_span: {expression: events.cscCluster.stationSpan, bins: [4, -0.5, 3.5], label: CSC cluster station span (max-min)}
-csc_cluster_time: {expression: events.cscCluster.time, bins: [60, -30, 90], label: 'CSC cluster mean $t_{\mathrm{peak}}$ [ns]', log_y: true}
+csc_cluster_time: {expression: events.cscCluster.time, bins: [60, -30, 90], label: 'CSC cluster mean $(t_{\mathrm{peak}}+t_{\mathrm{wire}})/2$ (CMSSW) [ns]', log_y: true}
 csc_cluster_time_spread: {expression: events.cscCluster.timeSpread, bins: [50, 0, 50], label: 'CSC cluster $t_{\mathrm{peak}}$ RMS [ns]', log_y: true}
 csc_cluster_time_range: {expression: events.cscCluster.timeRange, bins: [80, 0, 400], label: 'CSC cluster $t_{\mathrm{peak}}$ max $-$ min [ns]', log_y: true}
 csc_cluster_time_width_90_10: {expression: events.cscCluster.timeWidth90_10, bins: [60, 0, 150], label: 'CSC cluster $t_{\mathrm{peak}}$ 90%$-$10% quantile width [ns]', log_y: true}
 csc_cluster_time_width_84_16: {expression: events.cscCluster.timeWidth84_16, bins: [60, 0, 150], label: 'CSC cluster $t_{\mathrm{peak}}$ 84%$-$16% quantile width [ns]', log_y: true}
 csc_cluster_time_width_75_25: {expression: events.cscCluster.timeWidth75_25, bins: [60, 0, 150], label: 'CSC cluster $t_{\mathrm{peak}}$ 75%$-$25% quantile width [ns]', log_y: true}
+csc_cluster_time_strip: {expression: events.cscCluster.timeStrip, bins: [60, -30, 90], label: 'CSC cluster mean $t_{\mathrm{peak}}$ [ns]', log_y: true}
+csc_cluster_time_wire: {expression: events.cscCluster.timeWire, bins: [60, -30, 90], label: 'CSC cluster mean $t_{\mathrm{wire}}$ [ns]', log_y: true}
+csc_cluster_time_wire_minus_strip: {expression: events.cscCluster.timeWireMinusStrip, bins: [80, -100, 100], label: 'CSC cluster mean $t_{\mathrm{wire}}-t_{\mathrm{peak}}$ [ns]', log_y: true}
+csc_cluster_time_wire_minus_strip_spread: {expression: events.cscCluster.timeWireMinusStripSpread, bins: [50, 0, 50], label: 'CSC cluster RMS of $t_{\mathrm{wire}}-t_{\mathrm{peak}}$ [ns]', log_y: true}
+csc_cluster_time_spread_wire: {expression: events.cscCluster.timeSpreadWire, bins: [50, 0, 50], label: 'CSC cluster $t_{\mathrm{wire}}$ RMS [ns]', log_y: true}
+csc_cluster_time_range_wire: {expression: events.cscCluster.timeRangeWire, bins: [80, 0, 400], label: 'CSC cluster $t_{\mathrm{wire}}$ max $-$ min [ns]', log_y: true}
+csc_cluster_time_width_90_10_wire: {expression: events.cscCluster.timeWidth90_10Wire, bins: [60, 0, 150], label: 'CSC cluster $t_{\mathrm{wire}}$ 90%$-$10% quantile width [ns]', log_y: true}
+csc_cluster_time_width_84_16_wire: {expression: events.cscCluster.timeWidth84_16Wire, bins: [60, 0, 150], label: 'CSC cluster $t_{\mathrm{wire}}$ 84%$-$16% quantile width [ns]', log_y: true}
+csc_cluster_time_width_75_25_wire: {expression: events.cscCluster.timeWidth75_25Wire, bins: [60, 0, 150], label: 'CSC cluster $t_{\mathrm{wire}}$ 75%$-$25% quantile width [ns]', log_y: true}
+csc_cluster_oot_hit_frac_wire: {expression: events.cscCluster.ootHitFracWire, bins: [51, 0, 1.02], label: 'CSC cluster out-of-time hit fraction ($|$$t_{\mathrm{wire}}$$| > 12.5$ ns)', log_y: true}
+csc_cluster_oot_hit_frac_m5_25_wire: {expression: events.cscCluster.ootHitFracM5To25Wire, bins: [51, 0, 1.02], label: 'CSC cluster out-of-time hit fraction ($t_{\mathrm{wire}}$ $\notin [-5, 25]$ ns)', log_y: true}
+csc_cluster_oot_hit_frac_m5_40_wire: {expression: events.cscCluster.ootHitFracM5To40Wire, bins: [51, 0, 1.02], label: 'CSC cluster out-of-time hit fraction ($t_{\mathrm{wire}}$ $\notin [-5, 40]$ ns)', log_y: true}
+csc_cluster_time_spread_comb: {expression: events.cscCluster.timeSpreadComb, bins: [50, 0, 50], label: 'CSC cluster $(t_{\mathrm{peak}}+t_{\mathrm{wire}})/2$ RMS [ns]', log_y: true}
+csc_cluster_time_range_comb: {expression: events.cscCluster.timeRangeComb, bins: [80, 0, 400], label: 'CSC cluster $(t_{\mathrm{peak}}+t_{\mathrm{wire}})/2$ max $-$ min [ns]', log_y: true}
+csc_cluster_time_width_90_10_comb: {expression: events.cscCluster.timeWidth90_10Comb, bins: [60, 0, 150], label: 'CSC cluster $(t_{\mathrm{peak}}+t_{\mathrm{wire}})/2$ 90%$-$10% quantile width [ns]', log_y: true}
+csc_cluster_time_width_84_16_comb: {expression: events.cscCluster.timeWidth84_16Comb, bins: [60, 0, 150], label: 'CSC cluster $(t_{\mathrm{peak}}+t_{\mathrm{wire}})/2$ 84%$-$16% quantile width [ns]', log_y: true}
+csc_cluster_time_width_75_25_comb: {expression: events.cscCluster.timeWidth75_25Comb, bins: [60, 0, 150], label: 'CSC cluster $(t_{\mathrm{peak}}+t_{\mathrm{wire}})/2$ 75%$-$25% quantile width [ns]', log_y: true}
+csc_cluster_oot_hit_frac_comb: {expression: events.cscCluster.ootHitFracComb, bins: [51, 0, 1.02], label: 'CSC cluster out-of-time hit fraction ($|$$(t_{\mathrm{peak}}+t_{\mathrm{wire}})/2$$| > 12.5$ ns)', log_y: true}
+csc_cluster_oot_hit_frac_m5_25_comb: {expression: events.cscCluster.ootHitFracM5To25Comb, bins: [51, 0, 1.02], label: 'CSC cluster out-of-time hit fraction ($(t_{\mathrm{peak}}+t_{\mathrm{wire}})/2$ $\notin [-5, 25]$ ns)', log_y: true}
+csc_cluster_oot_hit_frac_m5_40_comb: {expression: events.cscCluster.ootHitFracM5To40Comb, bins: [51, 0, 1.02], label: 'CSC cluster out-of-time hit fraction ($(t_{\mathrm{peak}}+t_{\mathrm{wire}})/2$ $\notin [-5, 40]$ ns)', log_y: true}
 csc_cluster_z_spread: {expression: events.cscCluster.zSpread, bins: [40, 0, 250], label: 'CSC cluster $z$ spread [cm]'}
 csc_cluster_zlayer_hits_mean: {expression: events.cscCluster.zLayerHitsMean, bins: [40, 0, 40], label: 'CSC cluster $\langle N_{\mathrm{hits}}/\mathrm{z-layer}\rangle$', log_y: true}
 csc_cluster_zlayer_hits_relrms: {expression: events.cscCluster.zLayerHitsRelRMS, bins: [30, 0, 3], label: 'CSC cluster RMS/mean of $N_{\mathrm{hits}}/\mathrm{z-layer}$'}

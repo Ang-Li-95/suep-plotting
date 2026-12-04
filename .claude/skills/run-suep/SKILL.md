@@ -20,7 +20,7 @@ voms-proxy-info -exists -valid 2:00 || \
 
 - **The conda env:**
   - `rootmds` is the shared env on CBE.next (coffea 2026.x, correctionlib,
-    scikit-learn for DBSCAN, xrootd).
+    scikit-learn for DBSCAN, fastjet for CA, xrootd).
   - Elsewhere, build it with
     `conda env create -f environment.yml && pip install -e .`.
 - **The grid proxy:**

@@ -10,7 +10,7 @@ presence of ``cscRechits``) it attaches:
     eta-phi spread of its matched rechits.  Empty on samples without truth,
     so llp-based expressions still evaluate.
 ``events.cscCluster`` / ``events.dtCluster`` / ``events.rpcCluster``
-    DBSCAN clusters of the muon-system rechits -- size, position, timing,
+    Clusters (DBSCAN or CA) of the muon-system rechits -- size, position, timing,
     shape moments, isolation from prompt objects, and the truth match.  Which
     collections exist depends on ``rpc_mode`` (no ``rpcCluster`` outside
     ``separate``).
@@ -25,7 +25,7 @@ from its config directory alone and a worker process cannot lose it.
 Module layout: this file holds only the pipeline (:func:`derive` and the
 ``_step_*`` functions) and re-exports the helpers, so ``import custom.columns``
 still gives the whole interface.  ``params.py`` owns the schema, ``clustering.py``
-the DBSCAN, ``llp.py`` the gen-level collection, ``helpers.py`` object selection, isolation dR and the jet ID.
+the clustering, ``llp.py`` the gen-level collection, ``helpers.py`` object selection, isolation dR and the jet ID.
 """
 
 from __future__ import annotations
@@ -39,7 +39,7 @@ from .helpers import (ISO_SELECTIONS, NO_OBJECT_DR, _cluster_isolation,
                       _dr_to_nearest, _jet_id, _selected_objects)
 from .llp import _build_llps, _empty_llps, _llp_rechit_dr
 from .params import (DEFAULT_PARAMS, DEFAULTS, LLP_PDGID, PARAM_SPEC,
-                     STEP_DEPS, Settings, _dbscan_params, configure)
+                     STEP_DEPS, Settings, _cluster_params, configure)
 
 # Re-exported so this module stays the single entry point for the package:
 # notebooks, scripts/event_display.py and tests reach the helpers through
@@ -151,7 +151,7 @@ def derive(events, settings=None, selections=None):
 
 
 def _step_clusters(ctx):
-    """DBSCAN the rechit systems (~35% of derive()).
+    """Cluster the rechit systems, DBSCAN or CA per ``cluster_algorithm`` (~35% of derive()).
 
     Three layouts, selected by the ``rpc_mode`` parameter: the three systems on
     their own ("separate"), the RPC rechits folded into the system they overlap
@@ -167,7 +167,7 @@ def _step_clusters(ctx):
     if mode == "separate":
         systems += (("rpc", "rpcRecHits", "Time"),)
     for sys, coll, timefield in systems:
-        eps, min_samples = _dbscan_params(sys, ctx.settings)
+        eps, min_samples = _cluster_params(sys, ctx.settings)
         ctx.clusters[sys] = _cluster_system(ctx.events[coll], timefield,
                                             eps, min_samples, ctx.settings, sys)
     if mode == "match":
@@ -186,7 +186,7 @@ def _rpc_regions(events):
 
 
 def _merged_clusters(ctx):
-    """DBSCAN with the RPC rechits merged into the overlapping system.
+    """Clustering with the RPC rechits merged into the overlapping system.
 
     Barrel RPC clusters with DT, endcap RPC with CSC, so a shower crossing
     both leaves one cluster instead of two that later have to be paired up.
@@ -197,11 +197,11 @@ def _merged_clusters(ctx):
     no time branch at all, and the CSC ``Tpeak`` is on its own clock.
     """
     barrel, endcap = _rpc_regions(ctx.events)
-    eps, min_samples = _dbscan_params("csc", ctx.settings)
+    eps, min_samples = _cluster_params("csc", ctx.settings)
     ctx.clusters["csc"] = _cluster_merged(
         [(ctx.events.cscRechits, "Tpeak", "csc"), (endcap, "Time", "rpc")],
         eps, min_samples, ctx.settings)
-    eps, min_samples = _dbscan_params("dt", ctx.settings)
+    eps, min_samples = _cluster_params("dt", ctx.settings)
     ctx.clusters["dt"] = _cluster_merged(
         [(ctx.events.dtRecHits, None, "dt"), (barrel, "Time", "rpc")],
         eps, min_samples, ctx.settings)
@@ -217,7 +217,7 @@ def _matched_clusters(ctx):
     """
     barrel, endcap = _rpc_regions(ctx.events)
     for sys, rpc in (("csc", endcap), ("dt", barrel)):
-        eps, _ = _dbscan_params(sys, ctx.settings)
+        eps, _ = _cluster_params(sys, ctx.settings)
         ctx.clusters[sys] = _match_rpc(ctx.clusters[sys], rpc, eps, sys)
 
 

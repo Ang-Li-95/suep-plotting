@@ -57,7 +57,7 @@ met_200: {label: 'PUPPI $p_T^{\mathrm{miss}}$ > 200 GeV', expression: events.Pup
 csc_cluster_not_all_me11: {label: 'ME1/1 fraction < 1', expression: events.cscCluster.chamber11Frac < 1}
 csc_cluster_time_m5_40:
   label: 'mean $t_{\mathrm{peak}} \in [-5, 40]$ ns'
-  expression: (events.cscCluster.time >= -5) & (events.cscCluster.time <= 40)
+  expression: (events.cscCluster.timeStrip >= -5) & (events.cscCluster.timeStrip <= 40)
 csc_cluster_timewidth_25:
   label: 'time width 75-25% < 25 ns'
   expression: (events.cscCluster.timeWidth75_25 < 25)
