@@ -1,0 +1,36 @@
+# ── LLP reconstruction efficiency with CA clustering ──────────────
+# Standalone copy (2026-12-04) of configs_mds_gen with cluster_algorithm: ca,
+# to compare with the DBSCAN run of configs_mds_gen (suep_output/
+# configs_mds_gen_rpcmatch).  Same eps / min_samples: here cluster_eps is the
+# CA radius R and cluster_min_samples the minimum cluster size.
+#
+# What configs_mds_gen holds:
+# configs_mds_signal's truth histograms, selections, clustering-efficiency
+# and matched/unmatched cluster-shape plots, plus the LLP shower-shape family: the dR between each LLP's truth-matched
+# rechits and their centroid, and its dependence on the LLP kinematics.
+
+# ── derive() settings: the same clustering in every MDS set ───────
+# The clustering and jet calibration every set is compared against.  Pinned
+# rather than left to the module defaults: the studies are overlaid, so a
+# future change to custom/params.py must not move one of them silently --
+# and since every set now spells them out, keep them identical across sets.
+#
+# The truth steps (llp, llp_hits, llp_reco, llp_shape) run only in sets with
+# gen-level fills: a set without them should not pay for them, and
+# events.llp being absent is what makes a stray gen expression fail at
+# validation instead of filling empty.
+parameters:
+  cluster_algorithm: ca
+  cluster_eps: 0.4
+  cluster_min_samples: 10
+  match_min_hits: 10
+  jerc: true  # JEC on events.Jet (data too); JER smearing on MC
+  # The RPC rechits are associated to the finished CSC and DT clusters rather
+  # than clustered on their own: they can then date a cluster without being
+  # able to create one, so the cluster variables and the signal region stay
+  # those of the standard MDS analysis.  This is why there is no
+  # events.rpcCluster and no rpc_cluster_* histogram anywhere below.
+  # rpc_min_samples is unused in this mode.
+  rpc_mode: match
+
+steps: [jerc, jet_id, clusters, cluster_isolation, llp, llp_hits, llp_reco, llp_shape]

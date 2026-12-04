@@ -78,6 +78,8 @@ configs_src_bkg_zb, configs_src_signal
                                configs_mds_src_signal; same expanded definitions)
 configs_mds_ca                (standalone copy of configs_mds, 2026-12-04:
                                cluster_algorithm: ca, + strip/wire/CMSSW CSC times)
+configs_LLPrecoeff_CA         (standalone copy of configs_mds_gen, 2026-12-04:
+                               cluster_algorithm: ca; LLP reco efficiency)
 ```
 
 What used to be shared is now repeated, so keep it in step by hand when it
