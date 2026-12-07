@@ -90,6 +90,78 @@ suep_mDark12_temp2:
   linestyle: '--'
   marker: s
   group: signal
+# Gen3 mMed=1000 points (2026-12-07): same grid as above with the mediator at
+# 1000 GeV (Pythia8 BSM H1 via gg2H1, no Powheg), 100k events per point in 5
+# 20k-event files. Colours follow mDark as above; dotted / dash-dot lines keep
+# them apart from the mMed=125 points when overlaid. xs is a placeholder: the
+# Pythia cross-section is meaningless here, so use an external 13.6 TeV value
+# or plot with --normalize.
+suep_mMed1000_mDark2_temp1:
+  files:
+  - root://eos.grid.vbc.ac.at//eos/vbc/experiments/cms/store/user/lian/SUEPs_Gen3/2024/run3_ggH-channel_mMed-1000_mDark-2_portal-higgs_temp-1_decay-generic_ctau-5000p0_13TeV-pythia8/MDSNANO
+  tree: Events
+  is_data: false
+  xs: 1.0
+  label: SUEP $m_{\mathrm{Med}}$=1000, $m_{S}$=2, $T$=1, $c\tau$=5 m
+  color: tab:blue
+  linestyle: ':'
+  marker: ^
+  group: signal
+suep_mMed1000_mDark2_temp2:
+  files:
+  - root://eos.grid.vbc.ac.at//eos/vbc/experiments/cms/store/user/lian/SUEPs_Gen3/2024/run3_ggH-channel_mMed-1000_mDark-2_portal-higgs_temp-2_decay-generic_ctau-5000p0_13TeV-pythia8/MDSNANO
+  tree: Events
+  is_data: false
+  xs: 1.0
+  label: SUEP $m_{\mathrm{Med}}$=1000, $m_{S}$=2, $T$=2, $c\tau$=5 m
+  color: tab:blue
+  linestyle: '-.'
+  marker: v
+  group: signal
+suep_mMed1000_mDark5_temp1:
+  files:
+  - root://eos.grid.vbc.ac.at//eos/vbc/experiments/cms/store/user/lian/SUEPs_Gen3/2024/run3_ggH-channel_mMed-1000_mDark-5_portal-higgs_temp-1_decay-generic_ctau-5000p0_13TeV-pythia8/MDSNANO
+  tree: Events
+  is_data: false
+  xs: 1.0
+  label: SUEP $m_{\mathrm{Med}}$=1000, $m_{S}$=5, $T$=1, $c\tau$=5 m
+  color: tab:green
+  linestyle: ':'
+  marker: ^
+  group: signal
+suep_mMed1000_mDark5_temp2:
+  files:
+  - root://eos.grid.vbc.ac.at//eos/vbc/experiments/cms/store/user/lian/SUEPs_Gen3/2024/run3_ggH-channel_mMed-1000_mDark-5_portal-higgs_temp-2_decay-generic_ctau-5000p0_13TeV-pythia8/MDSNANO
+  tree: Events
+  is_data: false
+  xs: 1.0
+  label: SUEP $m_{\mathrm{Med}}$=1000, $m_{S}$=5, $T$=2, $c\tau$=5 m
+  color: tab:green
+  linestyle: '-.'
+  marker: v
+  group: signal
+suep_mMed1000_mDark12_temp1:
+  files:
+  - root://eos.grid.vbc.ac.at//eos/vbc/experiments/cms/store/user/lian/SUEPs_Gen3/2024/run3_ggH-channel_mMed-1000_mDark-12_portal-higgs_temp-1_decay-generic_ctau-5000p0_13TeV-pythia8/MDSNANO
+  tree: Events
+  is_data: false
+  xs: 1.0
+  label: SUEP $m_{\mathrm{Med}}$=1000, $m_{S}$=12, $T$=1, $c\tau$=5 m
+  color: tab:purple
+  linestyle: ':'
+  marker: ^
+  group: signal
+suep_mMed1000_mDark12_temp2:
+  files:
+  - root://eos.grid.vbc.ac.at//eos/vbc/experiments/cms/store/user/lian/SUEPs_Gen3/2024/run3_ggH-channel_mMed-1000_mDark-12_portal-higgs_temp-2_decay-generic_ctau-5000p0_13TeV-pythia8/MDSNANO
+  tree: Events
+  is_data: false
+  xs: 1.0
+  label: SUEP $m_{\mathrm{Med}}$=1000, $m_{S}$=12, $T$=2, $c\tau$=5 m
+  color: tab:purple
+  linestyle: '-.'
+  marker: v
+  group: signal
 # Gen2 T=2: the post-G4-fix leg of configs_g4compare, pinned so that comparison
 # keeps its original production when suep_mDark2_temp2 moves to a newer one.
 suep_temp2_gen2:
