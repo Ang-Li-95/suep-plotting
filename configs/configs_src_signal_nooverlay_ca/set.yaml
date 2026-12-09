@@ -1,0 +1,5 @@
+# A variant of configs_src_signal_nooverlay: everything is inherited except
+# columns.yaml, the one file that differs.  Created 2026-12-06: the signal for
+# configs_src_bkg_zb_ca's stack, under the same CA clustering.
+extends: ../configs_src_signal_nooverlay
+description: "configs_src_signal_nooverlay with Cambridge/Aachen clustering (R = 0.4, min cluster size 10)"

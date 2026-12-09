@@ -102,6 +102,32 @@ regions:
             - csc_cluster_oot_hit_frac_m5_40
             - {name: csc_cluster_time_vs_spread, x: csc_cluster_time, y: csc_cluster_time_spread}
             - {name: csc_cluster_time_vs_rpc_bx_time, x: csc_cluster_time, y: csc_cluster_rpc_time_from_bx, selections: [csc_cluster_has_rpc]}
+            # CSC cluster times (2026-12-04 definitions, custom/clustering.py):
+            # csc_cluster_time above is the CMSSW mean of (Tpeak+Twire)/2 and
+            # the spreads above are those of Tpeak.  Here: the Tpeak and Twire
+            # means, Tpeak-Twire, and the spread family of Twire and of
+            # (Tpeak+Twire)/2.
+            - csc_cluster_time_strip
+            - csc_cluster_time_wire
+            - csc_cluster_time_strip_minus_wire
+            - csc_cluster_time_wire_minus_strip_spread
+            - {name: csc_cluster_time_wire_vs_strip, x: csc_cluster_time_strip, y: csc_cluster_time_wire}
+            - csc_cluster_time_spread_wire
+            - csc_cluster_time_range_wire
+            - csc_cluster_time_width_90_10_wire
+            - csc_cluster_time_width_84_16_wire
+            - csc_cluster_time_width_75_25_wire
+            - csc_cluster_oot_hit_frac_wire
+            - csc_cluster_oot_hit_frac_m5_25_wire
+            - csc_cluster_oot_hit_frac_m5_40_wire
+            - csc_cluster_time_spread_comb
+            - csc_cluster_time_range_comb
+            - csc_cluster_time_width_90_10_comb
+            - csc_cluster_time_width_84_16_comb
+            - csc_cluster_time_width_75_25_comb
+            - csc_cluster_oot_hit_frac_comb
+            - csc_cluster_oot_hit_frac_m5_25_comb
+            - csc_cluster_oot_hit_frac_m5_40_comb
           csc_on_muon:
             cut: csc_cluster_on_muon
             label: CSC clusters, on a muon

@@ -100,6 +100,13 @@ def bkg_label(suffix: str) -> str:
 DATA_MARKERSIZE = 9
 DATA_ELINEWIDTH = 2.0
 
+# Up to this many legend entries stay in one column (a six-point signal grid
+# over three background cuts is nine).  Beyond it the legend takes two
+# columns: twelve signal points over three cuts in one column needed so much
+# headroom that the curves were squashed into the bottom third and the last
+# entry still landed on them.
+LEGEND_ONE_COLUMN_MAX = 10
+
 
 def _legend(sample_defs, sample: str, tag: str) -> str:
     """``<sample>: <population>``, or just the sample when it *is* the population.
@@ -160,6 +167,31 @@ def _restyle(sample_defs: dict, hist_defs: dict, config_dirs) -> None:
 
     for cdir in config_dirs or []:
         restyle(hist_defs, sample_defs, cdir)
+
+
+def config_order(config_dirs) -> list[str]:
+    """Sample names in the order the configs' samples.yaml list them, first config first."""
+    from pathlib import Path
+
+    from suep_plot.config import load_config_file
+
+    order = []
+    for cdir in config_dirs or []:
+        for name in load_config_file(Path(cdir) / "samples.yaml") or {}:
+            if name not in order:
+                order.append(name)
+    return order
+
+
+def in_config_order(names, order) -> list[str]:
+    """*names* sorted as *order* lists them; names it does not list keep their order, after.
+
+    The pickles come back sorted by name, which scatters a signal grid
+    (``clusters_llp_temp2`` sorts after every ``clusters_llp_m...``); the
+    samples.yaml order is the grid's, so the legend follows it.
+    """
+    rank = {name: i for i, name in enumerate(order)}
+    return sorted(names, key=lambda n: rank.get(n, len(rank)))
 
 
 SYS = "<SYS>"
@@ -307,10 +339,11 @@ def draw(sig_slices, bkg_slices, sample_defs, base, hist_cfg, dest, tag, bkg_tag
     if allv.size and allv.min() / allv.max() < 1e-2:
         ax.set_yscale("log")
     n_entries = len(bkg_slices) + len(sig_slices)
-    _headroom(ax, n_entries)
+    ncol = 1 if n_entries <= LEGEND_ONE_COLUMN_MAX else 2
+    _headroom(ax, -(-n_entries // ncol))    # the legend's rows
     # a signal grid plus two backgrounds is eight long names; shrink to fit
     fontsize = style.LEGEND_FONTSIZE - 4 if n_entries > 5 else style.LEGEND_FONTSIZE
-    legend = ax.legend(fontsize=fontsize, loc="upper right")
+    legend = ax.legend(fontsize=fontsize, loc="upper right", ncol=ncol)
     if allv.size:
         _clear_legend(fig, ax, legend, allv.max())
 
@@ -371,7 +404,8 @@ def main():
                         "(default: the first one flagged is_data, else the first)")
     p.add_argument("-c", "--config-dir", nargs="*", default=None,
                    help="config dir(s) whose samples.yaml re-supplies label / color / "
-                        "linestyle at plot time, overriding what the pickles stored")
+                        "linestyle at plot time, overriding what the pickles stored, "
+                        "and orders the signals in the legend")
     args = p.parse_args()
 
     sig_all = style.load_samples(args.sig_out, args.sig_samples)
@@ -407,6 +441,8 @@ def main():
         sample_defs.update(data.get("samples", {}))
         hist_defs.update(data.get("hist_defs", {}))
     _restyle(sample_defs, hist_defs, args.config_dir)
+    # the legend (and separation.txt) list the signals in the config's order
+    sig_all = {n: sig_all[n] for n in in_config_order(sig_all, config_order(args.config_dir))}
 
     dest = args.dest
     os.makedirs(dest, exist_ok=True)

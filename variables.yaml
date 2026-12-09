@@ -67,6 +67,7 @@ csc_cluster_time_strip: {expression: events.cscCluster.timeStrip, bins: [60, -30
 csc_cluster_time_wire: {expression: events.cscCluster.timeWire, bins: [60, -30, 90], label: 'CSC cluster mean $t_{\mathrm{wire}}$ [ns]', log_y: true}
 csc_cluster_time_wire_minus_strip: {expression: events.cscCluster.timeWireMinusStrip, bins: [80, -100, 100], label: 'CSC cluster mean $t_{\mathrm{wire}}-t_{\mathrm{peak}}$ [ns]', log_y: true}
 csc_cluster_time_wire_minus_strip_spread: {expression: events.cscCluster.timeWireMinusStripSpread, bins: [50, 0, 50], label: 'CSC cluster RMS of $t_{\mathrm{wire}}-t_{\mathrm{peak}}$ [ns]', log_y: true}
+csc_cluster_time_strip_minus_wire: {expression: -events.cscCluster.timeWireMinusStrip, bins: [80, -100, 100], label: 'CSC cluster mean $t_{\mathrm{peak}}-t_{\mathrm{wire}}$ [ns]', log_y: true}
 csc_cluster_time_spread_wire: {expression: events.cscCluster.timeSpreadWire, bins: [50, 0, 50], label: 'CSC cluster $t_{\mathrm{wire}}$ RMS [ns]', log_y: true}
 csc_cluster_time_range_wire: {expression: events.cscCluster.timeRangeWire, bins: [80, 0, 400], label: 'CSC cluster $t_{\mathrm{wire}}$ max $-$ min [ns]', log_y: true}
 csc_cluster_time_width_90_10_wire: {expression: events.cscCluster.timeWidth90_10Wire, bins: [60, 0, 150], label: 'CSC cluster $t_{\mathrm{wire}}$ 90%$-$10% quantile width [ns]', log_y: true}
