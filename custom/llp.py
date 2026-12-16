@@ -148,11 +148,12 @@ def _build_llps(events):
     })
 
 
-def _empty_llps(events, settings):
+def _empty_llps(events, settings, with_sel=False):
     """Zero-length llp collection (background samples without SUEPGenPart).
 
     Same fields as the real collection — for the enabled steps only, so the
     presence of a field means the same thing on signal and background.
+    *with_sel* adds the ``*Sel`` twins a rechit preselection produces.
     """
     p = settings
     enabled = settings.steps
@@ -165,22 +166,23 @@ def _empty_llps(events, settings):
            "Llab", "betagamma", "ctau", "openingAngle"]
     i64 = ["gidx", "lidx"]
     boo = ["inTracker", "inCalo", "inCSC", "inDT"]
+    suffixes = ("", "Sel") if with_sel else ("",)
     if "llp_hits" in enabled:
-        i64 += ["nHitsCSC", "nHitsDT", "nHitsRPC", "nHitsRPCBarrel",
-                "nHitsRPCEndcap", "nHitsTotal"]
+        i64 += [f"nHits{sys}{sfx}" for sfx in suffixes
+                for sys in ("CSC", "DT", "RPC", "RPCBarrel", "RPCEndcap", "Total")]
     if "llp_reco" in enabled:
         # Outside rpc_mode: separate there is no RPC cluster collection, so no LLP field
         # describes one -- the same rule as everywhere else here: a field
         # exists exactly when the run it came from produced it.
         systems = (["CSC", "DT", "RPC"] if p["rpc_mode"] == "separate"
                    else ["CSC", "DT"])
-        f64 += ["clusterHitFrac" + sys for sys in systems]
+        f64 += ["clusterHitFrac" + sys + sfx for sys in systems for sfx in suffixes]
         i64 += ["nRecoCluster" + sys for sys in systems]
         i64 += ["matchedClusterIdx" + sys for sys in systems]
         boo += ["reco" + sys for sys in systems] + ["reco"]
     if "llp_shape" in enabled:
-        f64 += [f + sys for sys in ("CSC", "DT", "RPC", "Total")
-                for f in _dr_field_names(settings)]
+        f64 += [f + sys + sfx for sys in ("CSC", "DT", "RPC", "Total")
+                for f in _dr_field_names(settings) for sfx in suffixes]
     fields = {f: empty(np.float64) for f in f64}
     fields.update({f: empty(np.int64) for f in i64})
     fields.update({f: empty(np.bool_) for f in boo})

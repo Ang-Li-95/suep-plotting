@@ -47,6 +47,19 @@ def test_prep_1d_folds_flow_by_default():
     assert list(prep_1d(sh, {"flow": "none"}).view().value) == [1.0, 1.0]
 
 
+def test_prep_1d_xlim_cuts_the_axis_and_treats_the_rest_as_flow():
+    h = hist.Hist(hist.axis.Regular(8, -200, 200, name="x"), storage=hist.storage.Weight())
+    h.fill([-300, -150, -60, -10, 10, 40, 49, 120, 250])
+    folded = prep_1d(h, {"xlim": [-50, 50]})
+    assert list(folded.axes[0].edges) == [-50.0, 0.0, 50.0]
+    assert list(folded.view().value) == [4.0, 5.0]            # 3 below, 2 above folded
+    dropped = prep_1d(h, {"xlim": [-50, 50], "flow": "none"})
+    assert list(dropped.view().value) == [1.0, 3.0]
+    # An edge that is a rounding error away from a float bin edge.
+    g = hist.Hist(hist.axis.Regular(10, 0, 1, name="x"), storage=hist.storage.Weight())
+    assert np.allclose(prep_1d(g, {"xlim": [0.3, 0.7]}).axes[0].edges, [0.3, 0.4, 0.5, 0.6, 0.7])
+
+
 def test_apply_xs_scaling():
     h = make_hist("mc", [25, 75])
     hists = {"h": h}
@@ -569,6 +582,47 @@ def test_the_summed_background_weights_each_sample_by_xs_over_sumw():
 
     with pytest.raises(SystemExit, match="no xs"):
         csb.summed_background(bkg_all, ["a", "b"], "k", {}, {"a": {"xs": 3.0}, "b": {}})
+
+
+def test_the_comparison_lists_the_signals_in_samples_yaml_order(tmp_path):
+    """Not by name: clusters_llp_temp2 would sort after every clusters_llp_m..."""
+    csb = _import_compare_sig_bkg()
+
+    (tmp_path / "registry.yaml").write_text("other: {files: x.root}\n")
+    (tmp_path / "samples.yaml").write_text(
+        "_registry: registry.yaml\n"
+        "clusters_llp: {label: a}\n"
+        "clusters_llp_temp2: {label: b}\n"
+        "clusters_llp_mmed1000: {label: c}\n")
+    order = csb.config_order([str(tmp_path)])
+    assert order == ["clusters_llp", "clusters_llp_temp2", "clusters_llp_mmed1000"]
+    names = ["clusters_llp", "clusters_llp_mmed1000", "extra", "clusters_llp_temp2"]
+    # a sample the config does not list keeps its place after the listed ones
+    assert csb.in_config_order(names, order) == [
+        "clusters_llp", "clusters_llp_temp2", "clusters_llp_mmed1000", "extra"]
+    assert csb.in_config_order(names, []) == names
+
+
+@pytest.mark.parametrize("n_sig, ncol", [(6, 1), (12, 2)])
+def test_a_long_comparison_legend_takes_two_columns(tmp_path, monkeypatch, n_sig, ncol):
+    csb = _import_compare_sig_bkg()
+    import matplotlib.pyplot as plt
+
+    def one(seed):
+        h = hist.Hist(hist.axis.Regular(10, 0, 10, name="x"), storage=hist.storage.Weight())
+        h.fill(x=np.random.default_rng(seed).uniform(0, 10, 100))
+        return h / h.sum().value
+
+    saved = {}
+    monkeypatch.setattr(csb.style, "save", lambda fig, dest, base: saved.update(fig=fig))
+    sig = [(f"s{i}", one(i)) for i in range(n_sig)]
+    bkg = [(f"b{i}", one(100 + i)) for i in range(3)]
+    csb.draw(sig, bkg, {}, "x", {"label": "x"}, str(tmp_path), "", "")
+
+    legend = saved["fig"].axes[0].get_legend()
+    assert legend._ncols == ncol
+    assert len(legend.get_texts()) == n_sig + 3
+    plt.close(saved["fig"])
 
 
 def test_samples_of_one_process_are_summed_after_scaling():

@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import hist
+import numpy as np
 
 from .config import GLOBAL_VARIABLES, ConfigError, _merge, load_config_file
 
@@ -33,7 +34,7 @@ _TRIPLE = ("bins", "lo", "hi")
 
 
 # Display defaults a catalog variable may carry for its 1D histograms.
-DISPLAY_KEYS = ("log_x", "log_y", "flow", "rebin", "blind")
+DISPLAY_KEYS = ("log_x", "log_y", "flow", "rebin", "blind", "xlim")
 
 
 # ``mc_only: true`` on a catalog variable: it reads simulation truth
@@ -481,6 +482,26 @@ def _resolved_axis(var: str, overrides: dict, variables: dict, where: str) -> Ax
         raise ConfigError(f"ERROR in {where}: variable '{var}': {e}") from None
 
 
+def _check_xlim(xlim, axis: Axis, where: str) -> None:
+    """``xlim: [lo, hi]`` must be two bin edges of the filled axis, lo < hi.
+
+    The plot cuts the histogram at these edges (figures.prep_1d); an edge
+    inside a bin would move the cut to that bin's boundary without saying so.
+    """
+    if (not isinstance(xlim, (list, tuple)) or len(xlim) != 2
+            or not all(isinstance(v, (int, float)) and not isinstance(v, bool)
+                       for v in xlim)
+            or not xlim[0] < xlim[1]):
+        raise ConfigError(f"ERROR in {where}: 'xlim' is [lo, hi] with lo < hi, "
+                          f"got {xlim!r}")
+    edges = axis.hist_axis("x", "").edges
+    off = [v for v in xlim if not np.isclose(edges, v).any()]
+    if off:
+        raise ConfigError(f"ERROR in {where}: 'xlim' {list(xlim)}: {off} not on a "
+                          f"bin edge of the axis ({edges[0]:g} to {edges[-1]:g}, "
+                          f"{len(edges) - 1} bins)")
+
+
 def _entry_histogram(name: str, axes: list, rest: dict, selections: list,
                      annotation: str, variables: dict, where: str) -> Histogram:
     """The histogram of one region entry (see :func:`_region_entry`).
@@ -508,6 +529,11 @@ def _entry_histogram(name: str, axes: list, rest: dict, selections: list,
     resolved = [_resolved_axis(var, over, variables, where) for var, over in axes]
     style = variable_display(variables, axes[0][0]) if len(axes) == 1 else {}
     style = {**style, **rest}
+    if "xlim" in style:
+        if len(resolved) != 1:
+            raise ConfigError(f"ERROR in {where}: histogram '{name}': 'xlim' is "
+                              "for 1D histograms only")
+        _check_xlim(style["xlim"], resolved[0], f"{where}: histogram '{name}'")
     if annotation:
         style.setdefault("annotation", annotation)
     mc_only = any(variables[var].get("mc_only", False) for var, _ in axes)

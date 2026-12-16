@@ -1,0 +1,27 @@
+# ── Gen-matched muon rechits of the twelve Gen3 signal points ─────
+# One region, no event selection and no prefilter: every event of every
+# sample is filled.  Event variables are filled once per event; the rechit
+# variables once per gen-matched rechit.  DT rechits carry no time in
+# MDSNano, so DT appears only in the per-event counts.
+
+regions:
+  all:
+    label: all events
+    evt_vars:
+    # Up to 3761 matched CSC hits per event at mMed=1000 (catalog: 0-1000).
+    - {var: evt_n_csc_rechits_matched, bins: [400, 0, 4000]}
+    - evt_n_dt_rechits_matched
+    - evt_n_rpc_rechits_matched
+    objects:
+      csc_matched:
+        cut: csc_rechit_matched
+        label: CSC rechits, gen-matched to an LLP
+        vars:
+        - csc_rechit_tpeak
+        - csc_rechit_twire
+        - csc_rechit_tpeak_minus_twire
+      rpc_matched:
+        cut: rpc_rechit_matched
+        label: RPC rechits, gen-matched to an LLP
+        vars:
+        - rpc_rechit_bx

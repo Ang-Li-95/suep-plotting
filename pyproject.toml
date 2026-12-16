@@ -38,6 +38,7 @@ suep-status = "suep_plot.cli:status"
 suep-reweight = "suep_plot.cli:reweight"
 suep-config = "suep_plot.cli:config"
 suep-overlay-plan = "suep_plot.cli:overlay_plan"
+suep-skim = "suep_plot.cli:skim"
 
 [tool.setuptools.packages.find]
 where = ["src"]

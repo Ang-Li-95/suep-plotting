@@ -1,0 +1,7 @@
+# _extends, so only the algorithm changes and everything else -- the steps,
+# rpc_mode, cluster_eps (now the CA radius R) and cluster_min_samples (now the
+# minimum number of rechits a CA cluster keeps) -- stays
+# configs_src_signal_nooverlay's.
+_extends: ../configs_src_signal_nooverlay
+parameters:
+  cluster_algorithm: ca

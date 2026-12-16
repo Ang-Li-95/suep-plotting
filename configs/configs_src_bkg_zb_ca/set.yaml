@@ -1,6 +1,9 @@
-# A variant of configs_src_bkg_zb: everything is inherited except columns.yaml,
-# the one file that differs.  Created 2026-12-06 to compare the cluster
-# populations under CA and DBSCAN clustering; its signal partners are
-# configs_src_signal_ca and configs_src_signal_nooverlay_ca.
-extends: ../configs_src_bkg_zb
-description: "configs_src_bkg_zb with Cambridge/Aachen clustering (R = 0.4, min cluster size 10)"
+# Standalone (extends no other set), created 2026-12-11 by flattening
+# configs_archive/configs_src_bkg_zb_ca onto its base
+# configs_archive/configs_src_bkg_zb: SM backgrounds with the muon rechits
+# overlaid from ZeroBias 2024, in the three trigger regions, clustered with
+# Cambridge/Aachen on preselected CSC rechits.  Differs from the DBSCAN set only
+# in columns.yaml (cluster_algorithm: ca) and selections.yaml
+# (csc_rechit_forclustering).  Its signal partners are configs_src_signal_ca
+# and configs_src_signal_nooverlay_ca.
+description: "Cluster sources, SM backgrounds with the muon rechits overlaid from ZeroBias 2024, Cambridge/Aachen clustering (R = 0.4, min cluster size 10) on CSC rechits with -20<Tpeak<40, -50<Tpeak-Twire<25 (standalone)"

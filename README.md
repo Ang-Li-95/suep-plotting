@@ -163,6 +163,7 @@ definition comes from.
 | `configs_mds_minpts50` | `configs_mds` with the standard MDS min cluster size 50 |
 | `configs_mds_signal` | truth level over the Gen3 signal grid: LLPs, matched/unmatched clusters, efficiency chain |
 | `configs_mds_gen` | `configs_mds_signal` plus the LLP shower-shape family |
+| `configs_signal_matched` | gen-matched CSC/DT clusters (CSC times included) and per-event MET, LLP and cluster counts, 12 Gen3 points (mMed 125 and 1000), one region, no selection |
 | `configs_mds_data` | reco cluster plots with isolation cuts, on signal, DY and ZeroBias data |
 | `configs_mds_cosmics` | reco cluster plots on Cosmics (no prompt objects) |
 | `configs_mds_rpcmerge`, `_rpcmerge_data` | the signal / data studies with `rpc_mode: merge` |

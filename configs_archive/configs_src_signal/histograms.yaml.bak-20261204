@@ -1,0 +1,172 @@
+# ── Category 1/6: clusters gen-matched to an LLP ──────────────────
+# The same fills as every configs_mds_src_* / configs_src_* set (four event regions: all and
+# the three triggers; event variables plus every CSC and DT cluster variable
+# under the <sys>_src cut).  What makes this set the signal leg is only what
+# csc_cluster_src / dt_cluster_src mean in its selections.yaml.
+
+# The axes the _repeat blocks below loop over.
+_axes:
+  event_regions:
+  - {REG: all, REGLABEL: all events, EVTSEL: []}
+  - {REG: trig_met, REGLABEL: 'MET triggered, MET > 200 GeV', EVTSEL: [trig_met, met_200]}
+  - {REG: trig_csc, REGLABEL: CSC triggered, EVTSEL: [trig_csc]}
+  - {REG: trig_dt, REGLABEL: DT triggered, EVTSEL: [trig_dt]}
+
+regions:
+  # Regions written once: per system (csc / dt), or per event region
+  # (all, and the three trigger requirements; evt_sel [] = no requirement).
+  _repeat:
+  - over: event_regions
+    defs:
+      <REG>:
+        label: <REGLABEL>
+        evt_sel: <EVTSEL>
+        evt_vars:
+        - puppi_met
+        - lead_jet_pt
+        - csc_cluster_n
+        - dt_cluster_n
+        # Clusters per event passing the cleaned categories (variables.yaml).
+        - csc_cluster_n_src_me11lt1_intime
+        - csc_cluster_n_src_me11lt1_intime_small
+        - csc_cluster_n_src_me11lt1_intime_medium
+        - csc_cluster_n_src_me11lt1_intime_large
+        - dt_cluster_n_src_rpcbx0to2
+        - dt_cluster_n_src_rpcbx0to2_small
+        - dt_cluster_n_src_rpcbx0to2_medium
+        - dt_cluster_n_src_rpcbx0to2_large
+        objects:
+          csc_src:
+            cut: csc_cluster_src
+            label: CSC clusters
+            vars: &csc_vars
+            - csc_cluster_size
+            - csc_cluster_eta
+            - csc_cluster_phi
+            - csc_cluster_eta_spread
+            - csc_cluster_phi_spread
+            - csc_cluster_nstation
+            - csc_cluster_time
+            - csc_cluster_nlayer
+            - csc_cluster_station_span
+            - csc_cluster_first_chamber
+            - csc_cluster_first_station
+            - csc_cluster_avg_station
+            - csc_cluster_max_station_frac
+            - csc_cluster_me1_frac
+            - csc_cluster_me11_frac
+            - csc_cluster_me12_frac
+            - csc_cluster_layer_hits_mean
+            - csc_cluster_layer_hits_rms
+            - csc_cluster_layer_hits_relrms
+            - csc_cluster_max_layer_frac
+            - csc_cluster_nzlayer
+            - csc_cluster_zlayer_hits_mean
+            - csc_cluster_zlayer_hits_rms
+            - csc_cluster_zlayer_hits_relrms
+            - csc_cluster_max_zlayer_frac
+            - csc_cluster_r_spread
+            - csc_cluster_z_spread
+            - csc_cluster_dr_muon
+            - csc_cluster_dr_jet
+            - {name: csc_cluster_dr_muon_vs_jet, x: csc_cluster_dr_muon, y: csc_cluster_dr_jet}
+            - csc_cluster_first_system
+            - csc_cluster_n_rpc_hits
+            - csc_cluster_n_rpc_hits_bx0
+            - csc_cluster_oot_hit_frac
+            - {var: csc_cluster_rpc_bx, selections: [csc_cluster_has_rpc]}
+            - {var: csc_cluster_rpc_bx_median, selections: [csc_cluster_has_rpc]}
+            - {var: csc_cluster_rpc_bx_spread, selections: [csc_cluster_has_rpc]}
+            - {name: csc_cluster_rpc_bx_vs_size, x: csc_cluster_size, y: csc_cluster_rpc_bx, selections: [csc_cluster_has_rpc]}
+            - csc_cluster_rpc_hit_frac
+            - {var: csc_cluster_rpc_out_of_time_frac, selections: [csc_cluster_has_rpc]}
+            - {var: csc_cluster_rpc_time_from_bx, selections: [csc_cluster_has_rpc]}
+            - csc_cluster_time_spread
+            - csc_cluster_time_range
+            - csc_cluster_time_width_90_10
+            - csc_cluster_time_width_84_16
+            - csc_cluster_time_width_75_25
+            - csc_cluster_oot_hit_frac_m5_25
+            - csc_cluster_oot_hit_frac_m5_40
+            - {name: csc_cluster_time_vs_spread, x: csc_cluster_time, y: csc_cluster_time_spread}
+            - {name: csc_cluster_time_vs_rpc_bx_time, x: csc_cluster_time, y: csc_cluster_rpc_time_from_bx, selections: [csc_cluster_has_rpc]}
+          # csc_src with ME1/1 fraction < 1, mean Tpeak in [-5, 40] ns and
+          # Tpeak 75%-25% width < 25 ns on top, as the cleaned categories of
+          # configs_src_bkg_zb.  The name predates the width cut (2026-12-03).
+          csc_src_me11lt1_intime:
+            cut: [csc_cluster_src, csc_cluster_not_all_me11, csc_cluster_time_m5_40, csc_cluster_timewidth_25]
+            label: 'CSC clusters, ME1/1 frac < 1, $\langle t_{\mathrm{peak}}\rangle \in [-5, 40]$ ns, $t_{\mathrm{peak}}$ 75%$-$25% width < 25 ns'
+            vars: *csc_vars
+          csc_src_me11lt1_intime_small:
+            cut: [csc_cluster_src, csc_cluster_not_all_me11, csc_cluster_time_m5_40, csc_cluster_timewidth_25, csc_cluster_size_small]
+            label: 'CSC clusters, ME1/1 frac < 1, $\langle t_{\mathrm{peak}}\rangle \in [-5, 40]$ ns, $t_{\mathrm{peak}}$ 75%$-$25% width < 25 ns, size>=10'
+            vars: *csc_vars
+          csc_src_me11lt1_intime_medium:
+            cut: [csc_cluster_src, csc_cluster_not_all_me11, csc_cluster_time_m5_40, csc_cluster_timewidth_25, csc_cluster_size_medium]
+            label: 'CSC clusters, ME1/1 frac < 1, $\langle t_{\mathrm{peak}}\rangle \in [-5, 40]$ ns, $t_{\mathrm{peak}}$ 75%$-$25% width < 25 ns, size>=20'
+            vars: *csc_vars
+          csc_src_me11lt1_intime_large:
+            cut: [csc_cluster_src, csc_cluster_not_all_me11, csc_cluster_time_m5_40, csc_cluster_timewidth_25, csc_cluster_size_large]
+            label: 'CSC clusters, ME1/1 frac < 1, $\langle t_{\mathrm{peak}}\rangle \in [-5, 40]$ ns, $t_{\mathrm{peak}}$ 75%$-$25% width < 25 ns, size>=50'
+            vars: *csc_vars
+          dt_src:
+            cut: dt_cluster_src
+            label: DT clusters
+            vars: &dt_vars
+            - dt_cluster_size
+            - dt_cluster_eta
+            - dt_cluster_phi
+            - dt_cluster_eta_spread
+            - dt_cluster_phi_spread
+            - dt_cluster_nstation
+            - dt_cluster_nlayer
+            - dt_cluster_station_span
+            - dt_cluster_first_chamber
+            - dt_cluster_first_station
+            - dt_cluster_avg_station
+            - dt_cluster_max_station_frac
+            - dt_cluster_mb1_frac
+            - dt_cluster_mb11_frac
+            - dt_cluster_mb12_frac
+            - dt_cluster_layer_hits_mean
+            - dt_cluster_layer_hits_rms
+            - dt_cluster_layer_hits_relrms
+            - dt_cluster_max_layer_frac
+            - dt_cluster_r_spread
+            - dt_cluster_z_spread
+            - dt_cluster_dr_muon
+            - dt_cluster_dr_jet
+            - {name: dt_cluster_dr_muon_vs_jet, x: dt_cluster_dr_muon, y: dt_cluster_dr_jet}
+            - dt_cluster_first_system
+            - dt_cluster_n_rpc_hits
+            - dt_cluster_n_rpc_hits_bx0
+            - {var: dt_cluster_rpc_bx, selections: [dt_cluster_has_rpc]}
+            - {var: dt_cluster_rpc_bx_median, selections: [dt_cluster_has_rpc]}
+            - {var: dt_cluster_rpc_bx_spread, selections: [dt_cluster_has_rpc]}
+            - {name: dt_cluster_rpc_bx_vs_size, x: dt_cluster_size, y: dt_cluster_rpc_bx, selections: [dt_cluster_has_rpc]}
+            - dt_cluster_rpc_hit_frac
+            - {var: dt_cluster_rpc_out_of_time_frac, selections: [dt_cluster_has_rpc]}
+            - {var: dt_cluster_rpc_time_from_bx, selections: [dt_cluster_has_rpc]}
+          # dt_src with mean RPC BX in [0, 2] and MB1 hit fraction < 0.5 on
+          # top.  The name predates the MB1 cut (2026-12-03).
+          dt_src_rpcbx0to2:
+            cut: [dt_cluster_src, dt_cluster_rpc_bx_0_2, dt_cluster_mb1_frac_0p5]
+            label: 'DT clusters, mean RPC BX $\in [0, 2]$, MB1 frac < 0.5'
+            vars: *dt_vars
+          dt_src_rpcbx0to2_small:
+            cut: [dt_cluster_src, dt_cluster_rpc_bx_0_2, dt_cluster_mb1_frac_0p5, dt_cluster_size_small]
+            label: 'DT clusters, mean RPC BX $\in [0, 2]$, MB1 frac < 0.5, size>=10'
+            vars: *dt_vars
+          dt_src_rpcbx0to2_medium:
+            cut: [dt_cluster_src, dt_cluster_rpc_bx_0_2, dt_cluster_mb1_frac_0p5, dt_cluster_size_medium]
+            label: 'DT clusters, mean RPC BX $\in [0, 2]$, MB1 frac < 0.5, size>=20'
+            vars: *dt_vars
+          dt_src_rpcbx0to2_large:
+            cut: [dt_cluster_src, dt_cluster_rpc_bx_0_2, dt_cluster_mb1_frac_0p5, dt_cluster_size_large]
+            label: 'DT clusters, mean RPC BX $\in [0, 2]$, MB1 frac < 0.5, size>=50'
+            vars: *dt_vars
+
+# Only events passing every noise filter are processed (selections.yaml), the
+# same event cleaning as configs_src_bkg_zb; every region, 'all'
+# included, applies it on top of its own cuts.
+prefilter: noise_filters

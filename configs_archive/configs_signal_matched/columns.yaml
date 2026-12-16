@@ -1,0 +1,19 @@
+# ── derive() settings: the same clustering as configs_src_signal ──
+# Pinned rather than left to the module defaults, and identical to the other
+# MDS sets, so these clusters are the ones of the configs_src_* comparisons.
+parameters:
+  # Pinned 2026-12-10 when the package default became ca, so this set keeps
+  # its DBSCAN clustering (the *_ca variants override it).
+  cluster_algorithm: dbscan
+  cluster_eps: 0.4
+  cluster_min_samples: 10
+  match_min_hits: 10
+  jerc: true  # JEC on events.Jet (data too); JER smearing on MC
+  # RPC rechits are associated to the finished CSC and DT clusters (no
+  # events.rpcCluster), as in every other MDS set.
+  rpc_mode: match
+
+# The clusters step attaches the truth match (cluster.matched, nMatchedHits,
+# nMatchedLLP); llp is only there for the per-event LLP count.  llp_hits,
+# llp_reco and llp_shape feed nothing this set fills, so they are left out.
+steps: [jerc, jet_id, clusters, cluster_isolation, llp]

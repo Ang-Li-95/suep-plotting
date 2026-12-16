@@ -1,0 +1,10 @@
+# Everything from configs_src_bkg_zb, plus the CSC rechit preselection: since
+# 2026-12-10 only the CSC rechits passing it are clustered (the rechit
+# collection itself, and the plain llp.nHits*/clusterHitFrac* fields, keep
+# every rechit; the *Sel twins count the selected ones).
+# See docs/derived-columns.md, "Rechit preselection before clustering".
+_extends: ../configs_src_bkg_zb
+
+csc_rechit_forclustering:
+  collection: cscRechits
+  expression: "(events.cscRechits.Tpeak > -20) & (events.cscRechits.Tpeak < 40) & ((events.cscRechits.Tpeak - events.cscRechits.Twire) > -50) & ((events.cscRechits.Tpeak - events.cscRechits.Twire) < 25)"

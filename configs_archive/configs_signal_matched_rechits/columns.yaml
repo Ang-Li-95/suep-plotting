@@ -1,0 +1,5 @@
+# ── derive() settings: none needed ────────────────────────────────
+# Every histogram reads raw rechit branches (cscRechits_*, dtRecHits_*,
+# rpcRecHits_*), including the truth match llpIdx, so no derive() step runs:
+# no clustering, no jets, no gen-level LLP table.
+steps: []

@@ -253,6 +253,14 @@ events. The commands are the same as for any set, but:
   `--file-range 0:2`, run one file and these checks, then let the user review
   the result.
 
+## 8b. Cluster ntuples (`suep-skim`, `configs/*_ntuple`)
+
+Use these to try cluster cuts without clustering again; the details are in `docs/ntuples.md`.
+- Skim with the set that *clusters*: `suep-submit --skim --ntuple-dir <eos dir>/<tag> -c configs/<set> -o <run>`. A background skim needs the overlay plans in `<run>/overlay`. Ntuples already on EOS are kept. To remake them, add `--force` (plus `--overwrite` for a used `-o`).
+- Fill with `configs/<set>_ntuple` (`ntuple: true` samples, `cached_clusters: true`). Edit cuts by copying `selections.yaml` / `histograms.yaml` into the `_ntuple` set.
+- The run stops if the clustering parameters or `*_rechit_forclustering` differ from the ntuple's provenance. Changing either needs a new skim under a new tag.
+- A cluster field added to `custom/clustering.py` after the skim needs no new skim if the ntuple is version 2 (rechits carry `clusterIdx`): add `cluster_fields` to the `_ntuple` set's `steps:`. It rebuilds every hit-based cluster field, at about a third of the cost of clustering. It is off by default (the user's choice, 2026-12-16).
+
 ## 9. Traps that have bitten
 
 - **Never pass `--lumi` to an MDS set.** `xs: 1.0` there is a placeholder

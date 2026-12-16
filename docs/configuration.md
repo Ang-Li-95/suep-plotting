@@ -80,6 +80,13 @@ configs_mds_ca                (standalone copy of configs_mds, 2026-12-04:
                                cluster_algorithm: ca, + strip/wire/CMSSW CSC times)
 configs_LLPrecoeff_CA         (standalone copy of configs_mds_gen, 2026-12-04:
                                cluster_algorithm: ca; LLP reco efficiency)
+configs_src_bkg_zb/, configs_src_signal/, configs_src_signal_nooverlay/
+  └── <set>_ca/               set.yaml + columns.yaml (cluster_algorithm: ca),
+                              2026-12-06: the same populations under CA clustering
+configs_signal_matched        (standalone, 2026-12-09: gen-matched CSC/DT clusters
+                               and per-event LLP / cluster counts, 12 signal points,
+                               one region, no selection)
+  └── configs_signal_matched_ca/  set.yaml + columns.yaml (cluster_algorithm: ca)
 ```
 
 What used to be shared is now repeated, so keep it in step by hand when it
@@ -187,7 +194,7 @@ llp_pt:           {expression: events.llp.pt, edges: [0, 1, 2, 3, 4, 5, 6, 7, 8,
 | `expression` | what is filled (see [Expression language](#expression-language)) |
 | `bins: [n, lo, hi]` or `edges: [...]` | the default binning |
 | `label` | the axis title |
-| `log_x`, `log_y`, `flow`, `rebin`, `blind` | optional display defaults of its 1D histograms |
+| `log_x`, `log_y`, `flow`, `rebin`, `blind`, `xlim` | optional display defaults of its 1D histograms |
 | `mc_only: true` | the variable reads simulation truth (`events.Pileup`, gen particles, ...): its histograms are neither filled nor checked for a sample with `is_data: true`, which is then simply absent from those plots |
 
 Anything else is an error. A histogram names the variable and overrides any of
@@ -316,7 +323,8 @@ Plot-time keys (take effect on the next `suep-plot`, **no reprocessing**):
 | `label` (`label_x`, `label_y`) | name | axis titles |
 | `annotation` | region · cut | text on the figure |
 | `blind` | `false` | don't draw data |
-| `rebin` | -- | merge N adjacent bins (1D) |
+| `xlim` | -- | `[lo, hi]`: draw only this x range (1D). Both must be bin edges of the filled axis; the entries outside join the under/overflow, so `flow` decides whether they are folded into the edge bins or dropped |
+| `rebin` | -- | merge N adjacent bins (1D; after `xlim`) |
 | `flow` | `sum` | fold under/overflow into the edge bins; `none` drops it |
 | `log_x` / `log_y` / `log_z` | `false` | log axes / colour scale |
 

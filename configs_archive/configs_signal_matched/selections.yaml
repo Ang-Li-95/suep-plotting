@@ -1,0 +1,24 @@
+# ── Prompt objects for the cluster isolation (dr_muon / dr_jet) ───
+# The names are fixed (helpers.ISO_SELECTIONS); the same in every MDS set.
+muon_sel_foriso:
+  collection: Muon
+  expression: (events.Muon.pt > 10) & (abs(events.Muon.eta) < 2.4) & events.Muon.looseId
+
+jet_sel_foriso:
+  collection: Jet
+  expression: (events.Jet.pt > 20) & (abs(events.Jet.eta) < 2.4) & (events.Jet.neHEF < 0.8) & (events.Jet.chHEF > 0.1) & events.Jet.tightLepVetoId
+
+# The axes the _repeat block below loops over.
+_axes:
+  systems:
+  - {SYS: csc, SYSU: CSC}
+  - {SYS: dt, SYSU: DT}
+
+_repeat:
+- over: systems
+  defs:
+    # Cluster gen-matched to an LLP (>= match_min_hits rechits sharing one
+    # llpIdx, columns.yaml).
+    <SYS>_cluster_matched: {label: gen-matched to an LLP, expression: events.<SYS>Cluster.matched}
+    # For the RPC-timing variables, which are undefined without RPC hits.
+    <SYS>_cluster_has_rpc: events.<SYS>Cluster.nRPCHits > 0

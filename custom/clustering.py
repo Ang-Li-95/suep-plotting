@@ -19,6 +19,10 @@ the quantized global z.
 
 from __future__ import annotations
 
+import functools
+import json
+from pathlib import Path
+
 import awkward as ak
 import numpy as np
 
@@ -103,6 +107,81 @@ def _flat_zlayer_key(rechits):
     ).astype(np.int64)
 
 
+# The depth layers of the valley fields (see _flat_depth_key): CSC has 6
+# layers per station, DT 12 (3 superlayers x 4 layers) in MB1-3 and 8 in MB4,
+# which has no superlayer 2.  The layer-plane z of every CSC chamber come from
+# a table made from the data by scripts/make_csc_layer_planes.py.
+_CSC_LAYERS = 6
+_DT_STATION_OFFSET = {1: 0, 2: 12, 3: 24, 4: 36}
+_CSC_PLANES_FILE = Path(__file__).with_name("csc_layer_planes.json")
+# A CSC hit further than this (cm) from every plane of its chamber gets no
+# layer.  The planes are >= 2.2 cm apart.
+_CSC_PLANE_TOLERANCE = 0.8
+
+
+@functools.lru_cache(maxsize=None)
+def _csc_plane_table():
+    """``(keys, planes)``: sorted chamber keys ``Chamber * 100 + IChamber``
+    and their (n, 6) layer-plane z (cm), layer 1 first."""
+    table = json.loads(_CSC_PLANES_FILE.read_text())["planes"]
+    items = sorted((int(c) * 100 + int(i), z)
+                   for (c, i), z in ((k.split(":"), v) for k, v in table.items()))
+    keys = np.array([k for k, _ in items], dtype=np.int64)
+    planes = np.array([z for _, z in items], dtype=np.float64)
+    return keys, planes
+
+
+def _csc_layer(chamber, ichamber, z):
+    """CSC layer 0-5 of each hit (0 nearest the IP), -1 if it fits no plane.
+
+    The layer is the nearest of the chamber's planes in
+    :func:`_csc_plane_table`; a hit of a chamber missing from the table, or
+    further than :data:`_CSC_PLANE_TOLERANCE` from every plane, gets -1.
+    """
+    keys, planes = _csc_plane_table()
+    key = chamber * 100 + ichamber
+    row = np.clip(np.searchsorted(keys, key), 0, len(keys) - 1)
+    known = keys[row] == key
+    dist = np.abs(planes[row] - z[:, None])
+    layer = dist.argmin(axis=1)
+    near = dist[np.arange(len(z)), layer] <= _CSC_PLANE_TOLERANCE
+    return np.where(known & near, layer, -1)
+
+
+def _flat_depth_key(rechits):
+    """Flat int64 depth layer of every hit, counted from the inside; -1 if none.
+
+    One chain of physical layers through the stations, in depth order, which
+    the valley fields read as the cluster's longitudinal profile (see
+    :func:`_depth_profile`).  Hits of different chambers at the same (station,
+    layer) share a value.
+
+    * CSC: ``(station - 1) * 6 + layer``, 0-23; the layer is read off the
+      rechit z with :func:`_csc_layer` (MDSNano has no CSC layer branch).
+    * DT: 0-43; MB1-3 give 12 layers each, superlayer 1, 2, 3 x layer 1-4 in
+      order of radius, and MB4 8 (superlayers 1 and 3).
+    * RPC: -1, no depth profile.
+    """
+    def flat(field):
+        return np.asarray(ak.flatten(rechits[field]), dtype=np.int64)
+
+    f = rechits.fields
+    if "IChamber" in f:
+        z = np.asarray(ak.flatten(rechits.Z), dtype=np.float64)
+        layer = _csc_layer(flat("Chamber"), flat("IChamber"), z)
+        depth = (np.abs(flat("Station")) - 1) * _CSC_LAYERS + layer
+        return np.where(layer >= 0, depth, -1)
+    if "SuperLayer" in f:
+        station, superlayer = flat("Station"), flat("SuperLayer")
+        slot = (superlayer - 1) * 4 + flat("Layer") - 1
+        # MB4 has no superlayer 2: its superlayer 3 follows superlayer 1.
+        slot = np.where((station == 4) & (superlayer == 3), slot - 4, slot)
+        offset = np.select([station == s for s in _DT_STATION_OFFSET],
+                           list(_DT_STATION_OFFSET.values()), -1)
+        return np.where(offset >= 0, offset + slot, -1)
+    return np.full(len(ak.flatten(rechits.Eta)), -1, dtype=np.int64)
+
+
 def _flat_hits(rechits, timefield, system):
     """Materialize one rechit collection as flat numpy arrays.
 
@@ -134,6 +213,7 @@ def _flat_hits(rechits, timefield, system):
         "station": np.asarray(ak.flatten(rechits.Station)),
         "layerkey": _flat_layer_key(rechits),
         "zlayerkey": _flat_zlayer_key(rechits),
+        "depth": _flat_depth_key(rechits),
         "chamber": _flat_chamber_code(rechits),
         "llpidx": (np.asarray(ak.flatten(rechits.llpIdx)) if has_truth
                    else np.full(n, -1, dtype=np.int64)),
@@ -162,8 +242,8 @@ def _flat_hits(rechits, timefield, system):
 # Per-hit arrays of _flat_hits that _merge_hits concatenates (the rest are
 # scalars or the per-event counts).
 _HIT_ARRAYS = ("eta", "phi", "x", "y", "z", "dist", "station", "layerkey",
-               "zlayerkey", "chamber", "llpidx", "source", "time", "twire",
-               "timeError", "bx")
+               "zlayerkey", "depth", "chamber", "llpidx", "source", "time",
+               "twire", "timeError", "bx")
 
 
 def _merge_hits(components):
@@ -198,11 +278,15 @@ def _merge_hits(components):
     # Running per-event write position: component k starts after the hits of
     # components 0..k-1 in the same event.
     start = offsets[:-1].copy()
+    # Where each component's hits went, so per-hit results (the cluster
+    # labels) can be handed back to the collection they came from.
+    dests = []
     for shift, comp in zip(shifts, components):
         c_counts = comp["counts"]
         c_offsets = np.concatenate([[0], np.cumsum(c_counts)])
         rank = np.arange(int(c_counts.sum())) - np.repeat(c_offsets[:-1], c_counts)
         dest = np.repeat(start, c_counts) + rank
+        dests.append(dest)
         for name in _HIT_ARRAYS:
             values = comp[name]
             if name in ("layerkey", "zlayerkey"):
@@ -213,6 +297,7 @@ def _merge_hits(components):
         start = start + c_counts
 
     merged["counts"] = counts
+    merged["component_dest"] = dests
     merged["system"] = components[0]["system"]
     merged["code"] = components[0]["code"]
     # The merged collection has a time if its *primary* (first) component does:
@@ -381,6 +466,7 @@ def cluster_labels(hits, eps, min_samples, algorithm):
 _POSITION_FIELDS = ("size", "eta", "phi", "x", "y", "z", "r", "etaSpread",
                     "phiSpread", "rSpread", "zSpread")
 _STATION_FIELDS = ("nStation", "stationSpan", "avgStation", "maxStationFrac")
+_DEPTH_FIELDS = ("nEmptyLayer", "valleyDepth", "valleyArea", "valleySignif")
 _FIRST_HIT_FIELDS = ("firstChamber", "firstStation")
 _INNER_FIELDS = ("station1Frac", "chamber11Frac", "chamber12Frac")
 _TRUTH_FIELDS = ("nMatchedHits", "matchedLLPIdx", "matched", "nMatchedLLP", "hasTruth")
@@ -403,7 +489,8 @@ _TIME_FIELDS = ("time", "timeStrip", "timeWire",
 # Fields that are not float64.
 _FIELD_DTYPES = {
     "size": np.int64, "nStation": np.int64, "stationSpan": np.int64,
-    "nLayer": np.int64, "nZLayer": np.int64, "nMatchedHits": np.int64,
+    "nLayer": np.int64, "nZLayer": np.int64, "nEmptyLayer": np.int64,
+    "nMatchedHits": np.int64,
     "firstChamber": np.int64, "firstStation": np.int64,
     "matchedLLPIdx": np.int64, "matched": np.bool_,
     "nMatchedLLP": np.int64, "hasTruth": np.bool_,
@@ -421,8 +508,8 @@ def _unit_fields(unit: str) -> tuple:
 def _cluster_fields(has_time: bool, merged: bool) -> list:
     """The per-cluster scalar fields, in the order of the cluster record."""
     fields = [*_POSITION_FIELDS, *_STATION_FIELDS, *_unit_fields("Layer"),
-              *_unit_fields("ZLayer"), *_FIRST_HIT_FIELDS, *_INNER_FIELDS,
-              *_TRUTH_FIELDS]
+              *_unit_fields("ZLayer"), *_DEPTH_FIELDS, *_FIRST_HIT_FIELDS,
+              *_INNER_FIELDS, *_TRUTH_FIELDS]
     if has_time:
         fields += _TIME_FIELDS
     if merged:
@@ -506,6 +593,41 @@ def _hits_per_unit(keys, unit: str) -> dict:
     return dict(zip(names, (len(counts), mean, float(counts.std()),
                             float(counts.std()) / mean,
                             float(counts.max() / counts.sum()))))
+
+
+def _depth_profile(depth) -> dict:
+    """Gaps and valleys in the cluster's hits-per-layer profile along depth.
+
+    *depth* is each hit's :func:`_flat_depth_key` (-1 hits are left out).
+    Over the layers from the first to the last occupied one, with n_i hits in
+    layer i and N in all, L_i / R_i are the running maxima of n from the
+    inside / outside and min(L_i, R_i) is the level the profile would have
+    without a dip.  Then
+
+    * ``nEmptyLayer``: layers with no hit between the first and last
+      occupied one;
+    * ``valleyDepth`` (V): max_i (min(L_i, R_i) - n_i) / max_i n_i;
+    * ``valleyArea`` (A): sum_i (min(L_i, R_i) - n_i) / N;
+    * ``valleySignif`` (S): max_i (min(L_i, R_i) - n_i) / sqrt(min(L_i, R_i)),
+      the deficit in units of its Poisson error.  The first and last layers
+      are occupied, so min(L_i, R_i) >= 1 throughout.
+
+    V and A are those of the normalised profile f = n / N, as computed by
+    ``valley(f)`` in docs/derived-columns.md.  A cluster without a depth (RPC
+    hits only) gets -1 and NaN.
+    """
+    d = depth[depth >= 0]
+    if not len(d):
+        return {"nEmptyLayer": -1, "valleyDepth": np.nan, "valleyArea": np.nan,
+                "valleySignif": np.nan}
+    n = np.bincount(d - d.min()).astype(np.float64)
+    level = np.minimum(np.maximum.accumulate(n),
+                       np.maximum.accumulate(n[::-1])[::-1])
+    deficit = level - n
+    return {"nEmptyLayer": int(np.count_nonzero(n == 0)),
+            "valleyDepth": float(deficit.max() / n.max()),
+            "valleyArea": float(deficit.sum() / n.sum()),
+            "valleySignif": float((deficit / np.sqrt(level)).max())}
 
 
 def _first_hit(dist, chamber, station) -> tuple[dict, int]:
@@ -626,6 +748,8 @@ def _one_cluster(c: dict, has_truth: bool, has_time: bool, has_wire: bool,
     row.update(_stations(c["station"]))
     row.update(_hits_per_unit(c["layerkey"], "Layer"))
     row.update(_hits_per_unit(c["zlayerkey"], "ZLayer"))
+    # RPC hits have depth -1, so a merged cluster's profile is its own system's.
+    row.update(_depth_profile(c["depth"]))
     first_hit, first = _first_hit(c["dist"], c["chamber"], c["station"])
     row.update(first_hit)
     own = c["source"] == primary_code if merged else slice(None)
@@ -644,7 +768,7 @@ def _one_cluster(c: dict, has_truth: bool, has_time: bool, has_wire: bool,
     return row, all_idx, all_hits
 
 
-def _cluster_hits(hits, eps, min_samples, settings, merged=False):
+def _cluster_hits(hits, eps, min_samples, settings, merged=False, labels=None):
     """Cluster one (possibly merged) flat hit collection -> cluster records.
 
     ``hits`` is a :func:`_flat_hits` dict, or several of them run through
@@ -655,8 +779,15 @@ def _cluster_hits(hits, eps, min_samples, settings, merged=False):
     Twire).  The labelling is :func:`cluster_labels` with
     ``settings["cluster_algorithm"]``.
 
+    *labels*, if given, are the per-hit labels of an earlier clustering of the
+    same hits (flat, aligned with *hits*, -1 = in no cluster): the labelling
+    is skipped and only the fields are computed.  That is how the
+    ``cluster_fields`` step rebuilds the fields of the clusters a cluster
+    ntuple stores (``<rechits>.clusterIdx``).
+
     Events are processed as slices of the flat arrays; what is computed per
-    cluster is in :func:`_one_cluster`.
+    cluster is in :func:`_one_cluster`.  Returns ``(clusters, labels)``: the
+    cluster records and the flat per-hit labels.
     """
     counts = hits["counts"]
     offsets = np.concatenate([[0], np.cumsum(counts)])
@@ -669,16 +800,29 @@ def _cluster_hits(hits, eps, min_samples, settings, merged=False):
     # Per cluster, every LLP clearing match_min_hits and its hit count.
     all_idx, all_hits = [], []
     nclu = np.zeros(len(counts), dtype=np.int64)
+    given = labels is not None
+    hit_labels = (np.asarray(labels, dtype=np.int64) if given
+                  else np.full(int(counts.sum()), -1, dtype=np.int64))
 
     for i in range(len(counts)):
-        if counts[i] < min_samples:
-            continue
         s = slice(offsets[i], offsets[i + 1])
+        if given:
+            ev_labels = hit_labels[s]
+            if not len(ev_labels) or ev_labels.max() < 0:
+                continue
+            present = np.unique(ev_labels[ev_labels >= 0])
+            if not np.array_equal(present, np.arange(len(present))):
+                raise ValueError(f"cluster labels of event {i} are not 0..n-1: "
+                                 f"{present.tolist()}")
+        elif counts[i] < min_samples:
+            continue
         event = {name: hits[name][s] for name in _HIT_ARRAYS}
-        labels = cluster_labels(event, eps, min_samples, algorithm)
-        nclu[i] = labels.max() + 1
+        if not given:
+            ev_labels = cluster_labels(event, eps, min_samples, algorithm)
+            hit_labels[s] = ev_labels
+        nclu[i] = ev_labels.max() + 1
         for k in range(nclu[i]):
-            in_cluster = labels == k
+            in_cluster = ev_labels == k
             cluster = {name: values[in_cluster] for name, values in event.items()}
             row, idx, n_hits = _one_cluster(cluster, has_truth, has_time,
                                             has_wire, merged, hits["code"],
@@ -699,16 +843,24 @@ def _cluster_hits(hits, eps, min_samples, settings, merged=False):
             np.concatenate(vals) if vals else np.zeros(0, dtype=np.int64),
             np.array([len(v) for v in vals], dtype=np.int64))
         clusters = ak.with_field(clusters, ak.unflatten(inner, nclu), name)
-    return clusters
+    return clusters, hit_labels
 
 
-def _cluster_system(rechits, timefield, eps, min_samples, settings, system="csc"):
-    """Cluster one rechit system -> jagged record array of clusters."""
-    return _cluster_hits(_flat_hits(rechits, timefield, system), eps,
-                         min_samples, settings)
+def _cluster_system(rechits, timefield, eps, min_samples, settings, system="csc",
+                    labels=None, return_labels=False):
+    """Cluster one rechit system -> jagged record array of clusters.
+
+    *labels*: see :func:`_cluster_hits`.  With *return_labels* the flat
+    per-hit labels come back too, as ``(clusters, labels)``.
+    """
+    clusters, hit_labels = _cluster_hits(_flat_hits(rechits, timefield, system),
+                                         eps, min_samples, settings,
+                                         labels=labels)
+    return (clusters, hit_labels) if return_labels else clusters
 
 
-def _cluster_merged(components, eps, min_samples, settings):
+def _cluster_merged(components, eps, min_samples, settings, labels=None,
+                    return_labels=False):
     """Cluster several rechit collections together.
 
     ``components`` is a list of ``(rechits, timefield, system)``; the first
@@ -717,7 +869,20 @@ def _cluster_merged(components, eps, min_samples, settings):
     the RPC rechits of one region are clustered with the barrel (DT) or endcap
     (CSC) system they overlap instead of on their own, so a shower seen by both
     becomes one cluster with an RPC time attached.
+
+    *labels* (one flat array per component) and *return_labels* as for
+    :func:`_cluster_system`; the labels come back one array per component.
     """
     hits = _merge_hits([_flat_hits(rechits, timefield, system)
                         for rechits, timefield, system in components])
-    return _cluster_hits(hits, eps, min_samples, settings, merged=True)
+    dests = hits.get("component_dest", [np.arange(int(hits["counts"].sum()))])
+    merged_labels = None
+    if labels is not None:
+        merged_labels = np.full(int(hits["counts"].sum()), -1, dtype=np.int64)
+        for dest, lab in zip(dests, labels):
+            merged_labels[dest] = lab
+    clusters, hit_labels = _cluster_hits(hits, eps, min_samples, settings,
+                                         merged=True, labels=merged_labels)
+    if not return_labels:
+        return clusters
+    return clusters, [hit_labels[dest] for dest in dests]

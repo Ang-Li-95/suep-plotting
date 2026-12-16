@@ -35,8 +35,9 @@ import numpy as np
 
 # The settings and the helpers the pipeline below calls.
 from .clustering import _cluster_merged, _cluster_system, _match_rpc
-from .helpers import (ISO_SELECTIONS, NO_OBJECT_DR, _cluster_isolation,
-                      _dr_to_nearest, _jet_id, _selected_objects)
+from .helpers import (CLUSTER_HIT_SELECTIONS, ISO_SELECTIONS, NO_OBJECT_DR,
+                      _cluster_isolation, _clustering_rechits, _dr_to_nearest,
+                      _jet_id, _selected_objects, cluster_hit_selection_errors)
 from .llp import _build_llps, _empty_llps, _llp_rechit_dr
 from .params import (DEFAULT_PARAMS, DEFAULTS, LLP_PDGID, PARAM_SPEC,
                      STEP_DEPS, Settings, _cluster_params, configure)
@@ -51,7 +52,8 @@ from .llp import _dr_field_names, _dr_kernel, _llpidx_is_genpart_index  # noqa: 
 
 
 __all__ = ["derive", "configure", "validate", "Settings", "DEFAULTS", "DEFAULT_PARAMS",
-           "PARAM_SPEC", "STEP_DEPS", "NO_OBJECT_DR", "LLP_PDGID"]
+           "PARAM_SPEC", "STEP_DEPS", "NO_OBJECT_DR", "LLP_PDGID",
+           "CLUSTER_HIT_SELECTIONS"]
 
 
 # The cluster collections, in the order they are built and attached; with
@@ -94,11 +96,36 @@ class _Context:
         self.selections = selections or {}
         self.events = events
         self.has_truth = "SUEPGenPart" in events.fields
+        # The rechits the clustering runs on, by collection: the full
+        # collections, or only those passing the set's rechit preselection
+        # (helpers.CLUSTER_HIT_SELECTIONS).  ``has_hit_selection`` is True when
+        # the set defines any, which is when the LLP steps add their ``*Sel``
+        # fields.  Built on first use (see ``cluster_rechits``), so a set that
+        # runs no rechit step never evaluates the cuts.
+        self._cluster_rechits = None
+        self._cluster_hit_masks = None
+        self.has_hit_selection = any(
+            name in self.selections for name in CLUSTER_HIT_SELECTIONS.values())
         self.clusters = {}
         self.llp = None
         # Per-event LLP identifiers the rechit ``llpIdx`` branches are compared
         # against; set by the ``llp`` step (see _step_llp).
         self.match_key = None
+
+    @property
+    def cluster_rechits(self):
+        """``{collection: rechits}`` the clustering runs on (see __init__)."""
+        if self._cluster_rechits is None:
+            self._cluster_rechits, _, self._cluster_hit_masks = _clustering_rechits(
+                self.events, self.selections)
+        return self._cluster_rechits
+
+    @property
+    def cluster_hit_masks(self):
+        """``{collection: mask or None}`` that picked :attr:`cluster_rechits`."""
+        if self._cluster_hit_masks is None:
+            self.cluster_rechits
+        return self._cluster_hit_masks
 
 
 def validate(settings, selections) -> list[str]:
@@ -117,6 +144,7 @@ def validate(settings, selections) -> list[str]:
                 "which this config set does not define.  Define them (object-level "
                 "selections with a 'collection:'), or drop the step from "
                 "columns.yaml if the set needs no cluster isolation.")
+    errors += cluster_hit_selection_errors(selections)
     return errors
 
 
@@ -138,6 +166,8 @@ def derive(events, settings=None, selections=None):
         return events
 
     ctx = _Context(events, DEFAULTS if settings is None else settings, selections)
+    if ctx.settings["cached_clusters"]:
+        _load_cached_clusters(ctx)
     for step in ctx.steps:
         _STEP_FUNCS[step](ctx)
 
@@ -148,6 +178,23 @@ def derive(events, settings=None, selections=None):
         if sys in ctx.clusters:
             events = ak.with_field(events, ctx.clusters[sys], sys + "Cluster")
     return events
+
+
+def _load_cached_clusters(ctx):
+    """Take the clusters from the events (a cluster ntuple, ``suep-skim``).
+
+    They stand in for the ``clusters`` step: ``cluster_isolation`` then runs
+    on them as on fresh ones, and :func:`derive` attaches them back.
+    """
+    from suep_plot.skim import restore_nested
+
+    ctx.events = restore_nested(ctx.events)
+    for sys, _ in _CLUSTER_SYSTEMS:
+        if sys + "Cluster" in ctx.events.fields:
+            ctx.clusters[sys] = ctx.events[sys + "Cluster"]
+    if not ctx.clusters:
+        raise ValueError("columns.yaml: cached_clusters is true but the events "
+                         "carry no cscCluster / dtCluster: not a cluster ntuple")
 
 
 def _step_clusters(ctx):
@@ -163,25 +210,112 @@ def _step_clusters(ctx):
     if mode == "merge":
         _merged_clusters(ctx)
         return
-    systems = (("csc", "cscRechits", "Tpeak"), ("dt", "dtRecHits", None))
-    if mode == "separate":
-        systems += (("rpc", "rpcRecHits", "Time"),)
-    for sys, coll, timefield in systems:
+    for sys, coll, timefield in _single_systems(mode):
         eps, min_samples = _cluster_params(sys, ctx.settings)
-        ctx.clusters[sys] = _cluster_system(ctx.events[coll], timefield,
-                                            eps, min_samples, ctx.settings, sys)
+        ctx.clusters[sys], labels = _cluster_system(
+            ctx.cluster_rechits[coll], timefield, eps, min_samples, ctx.settings,
+            sys, return_labels=True)
+        _attach_cluster_index(ctx, coll, labels)
     if mode == "match":
         _matched_clusters(ctx)
 
 
-def _rpc_regions(events):
-    """The RPC rechits split into (barrel, endcap) by their ``Region`` branch.
+def _single_systems(mode):
+    """``(system, collection, time field)`` clustered on their own under *mode*
+    (not ``merge``): CSC and DT, and RPC too under ``separate``."""
+    systems = (("csc", "cscRechits", "Tpeak"), ("dt", "dtRecHits", None))
+    if mode == "separate":
+        systems += (("rpc", "rpcRecHits", "Time"),)
+    return systems
+
+
+def _attach_cluster_index(ctx, coll, labels):
+    """Store each rechit's cluster as ``events.<coll>.clusterIdx`` (int16).
+
+    *labels* are the clustering's per-hit labels over the rechits it ran on
+    (:attr:`_Context.cluster_rechits`); a rechit the preselection dropped, or
+    in no cluster, gets -1.  The index points into the cluster collection
+    the rechit was clustered into: ``<sys>Cluster``, and under ``rpc_mode:
+    merge`` ``dtCluster`` for a barrel RPC rechit and ``cscCluster`` for an
+    endcap one.  A cluster ntuple stores it, so the ``cluster_fields`` step
+    can rebuild the clusters' fields from their rechits.
+    """
+    rechits = ctx.events[coll]
+    counts = ak.num(rechits, axis=1)
+    mask = ctx.cluster_hit_masks.get(coll)
+    if mask is None:
+        index = labels
+    else:
+        index = np.full(int(ak.sum(counts)), -1, dtype=np.int64)
+        index[np.asarray(ak.flatten(ak.fill_none(mask, False)), dtype=bool)] = labels
+    rechits = ak.with_field(rechits, ak.unflatten(index.astype(np.int16), counts),
+                            "clusterIdx")
+    ctx.events = ak.with_field(ctx.events, rechits, coll)
+
+
+def _step_cluster_fields(ctx):
+    """Recompute the hit-based fields of cached clusters from their rechits.
+
+    A cluster ntuple stores each rechit's cluster (``clusterIdx``, see
+    :func:`_attach_cluster_index`), so every field the clustering derives
+    from the hits -- position, shape, depth profile, time, truth match -- is
+    rebuilt here with the current code, without clustering again.  A field
+    added to clustering.py therefore reaches the ntuple sets without a
+    re-skim.  The stored clusters keep what is not derived from their own
+    hits (the RPC match of ``rpc_mode: match``; the isolation, which the
+    ``cluster_isolation`` step remakes anyway).
+    """
+    events, settings = ctx.events, ctx.settings
+    mode = settings["rpc_mode"]
+
+    def labels(coll):
+        hits = events[coll]
+        if "clusterIdx" not in hits.fields:
+            raise ValueError(
+                f"cluster_fields: {coll} has no clusterIdx, so the ntuple predates "
+                "v2 -- re-skim, or drop the step from columns.yaml")
+        return np.asarray(ak.flatten(hits.clusterIdx), dtype=np.int64)
+
+    if mode == "merge":
+        rpc = events["rpcRecHits"]
+        barrel, endcap = _rpc_regions(rpc)
+        is_barrel = np.asarray(ak.flatten(rpc.Region)) == 0
+        rpc_labels = labels("rpcRecHits")
+        merged = (("csc", "cscRechits", "Tpeak", endcap, rpc_labels[~is_barrel]),
+                  ("dt", "dtRecHits", None, barrel, rpc_labels[is_barrel]))
+        for sys, coll, timefield, part, part_labels in merged:
+            eps, min_samples = _cluster_params(sys, settings)
+            fresh = _cluster_merged(
+                [(events[coll], timefield, sys), (part, "Time", "rpc")], eps,
+                min_samples, settings, labels=[labels(coll), part_labels])
+            ctx.clusters[sys] = _refresh_fields(ctx.clusters[sys], fresh, sys)
+        return
+    for sys, coll, timefield in _single_systems(mode):
+        if sys not in ctx.clusters:
+            continue
+        eps, min_samples = _cluster_params(sys, settings)
+        fresh = _cluster_system(events[coll], timefield, eps, min_samples,
+                                settings, sys, labels=labels(coll))
+        ctx.clusters[sys] = _refresh_fields(ctx.clusters[sys], fresh, sys)
+
+
+def _refresh_fields(cached, fresh, sys):
+    """*cached* clusters with every field of *fresh* written over them."""
+    if ak.any(ak.num(cached, axis=1) != ak.num(fresh, axis=1)):
+        raise ValueError(f"cluster_fields: the rechits' clusterIdx makes other "
+                         f"{sys} clusters than the ntuple's {sys}Cluster")
+    for field in fresh.fields:
+        cached = ak.with_field(cached, fresh[field], field)
+    return cached
+
+
+def _rpc_regions(rpc):
+    """The RPC rechits *rpc* split into (barrel, endcap) by their ``Region`` branch.
 
     ``Region`` is 0 in the barrel and +-1 in the two endcaps, so the barrel
     wheels pair with DT and the endcap disks with CSC -- the two are at the
     same radii / z as the system they are read out alongside.
     """
-    rpc = events.rpcRecHits
     return rpc[rpc.Region == 0], rpc[rpc.Region != 0]
 
 
@@ -196,15 +330,25 @@ def _merged_clusters(ctx):
     are what date it (the ``rpcBx*`` fields) -- DT rechits carry
     no time branch at all, and the CSC ``Tpeak`` is on its own clock.
     """
-    barrel, endcap = _rpc_regions(ctx.events)
+    hits = ctx.cluster_rechits
+    rpc = hits["rpcRecHits"]
+    barrel, endcap = _rpc_regions(rpc)
     eps, min_samples = _cluster_params("csc", ctx.settings)
-    ctx.clusters["csc"] = _cluster_merged(
-        [(ctx.events.cscRechits, "Tpeak", "csc"), (endcap, "Time", "rpc")],
-        eps, min_samples, ctx.settings)
+    ctx.clusters["csc"], (csc_labels, endcap_labels) = _cluster_merged(
+        [(hits["cscRechits"], "Tpeak", "csc"), (endcap, "Time", "rpc")],
+        eps, min_samples, ctx.settings, return_labels=True)
     eps, min_samples = _cluster_params("dt", ctx.settings)
-    ctx.clusters["dt"] = _cluster_merged(
-        [(ctx.events.dtRecHits, None, "dt"), (barrel, "Time", "rpc")],
-        eps, min_samples, ctx.settings)
+    ctx.clusters["dt"], (dt_labels, barrel_labels) = _cluster_merged(
+        [(hits["dtRecHits"], None, "dt"), (barrel, "Time", "rpc")],
+        eps, min_samples, ctx.settings, return_labels=True)
+    _attach_cluster_index(ctx, "cscRechits", csc_labels)
+    _attach_cluster_index(ctx, "dtRecHits", dt_labels)
+    # Each RPC rechit went to one of the two: barrel to DT, endcap to CSC.
+    is_barrel = np.asarray(ak.flatten(rpc.Region)) == 0
+    rpc_labels = np.full(len(is_barrel), -1, dtype=np.int64)
+    rpc_labels[is_barrel] = barrel_labels
+    rpc_labels[~is_barrel] = endcap_labels
+    _attach_cluster_index(ctx, "rpcRecHits", rpc_labels)
 
 
 def _matched_clusters(ctx):
@@ -215,7 +359,7 @@ def _matched_clusters(ctx):
     cluster variables are bit-identical to a ``rpc_mode: separate`` run and
     only the RPC annotation is new.  See :func:`clustering._match_rpc`.
     """
-    barrel, endcap = _rpc_regions(ctx.events)
+    barrel, endcap = _rpc_regions(ctx.cluster_rechits["rpcRecHits"])
     for sys, rpc in (("csc", endcap), ("dt", barrel)):
         eps, _ = _cluster_params(sys, ctx.settings)
         ctx.clusters[sys] = _match_rpc(ctx.clusters[sys], rpc, eps, sys)
@@ -308,7 +452,8 @@ def _step_cluster_isolation(ctx):
 def _step_llp(ctx):
     """The ``events.llp`` collection (empty on samples without truth)."""
     if not ctx.has_truth:
-        ctx.llp = _empty_llps(ctx.events, ctx.settings)
+        ctx.llp = _empty_llps(ctx.events, ctx.settings,
+                              with_sel=ctx.has_hit_selection)
         return
     ctx.llp = _build_llps(ctx.events)
     # The rechit truth branch ``llpIdx`` uses one of two conventions depending
@@ -321,25 +466,40 @@ def _step_llp(ctx):
                      else ctx.llp.lidx)
 
 
+def _llp_hit_counts(rechits, match_key):
+    """Per-LLP truth rechit counts in each system of *rechits* (by collection)."""
+    barrel, endcap = _rpc_regions(rechits["rpcRecHits"])
+    nhits = {}
+    for sys, hits in (("CSC", rechits["cscRechits"]),
+                      ("DT", rechits["dtRecHits"]),
+                      ("RPC", rechits["rpcRecHits"]),
+                      # The two RPC regions on their own: the denominators
+                      # of the merged clustering (see _step_llp_reco).
+                      ("RPCBarrel", barrel), ("RPCEndcap", endcap)):
+        nhits[sys] = ak.values_astype(
+            ak.sum(match_key[:, :, None] == hits.llpIdx[:, None, :], axis=2),
+            np.int64)
+    nhits["Total"] = nhits["CSC"] + nhits["DT"] + nhits["RPC"]
+    return nhits
+
+
 def _step_llp_hits(ctx):
-    """Per-LLP truth rechit counts, per system and pooled."""
+    """Per-LLP truth rechit counts, per system and pooled.
+
+    ``nHits<SYS>`` counts every rechit.  When the set preselects the rechits
+    the clustering runs on (helpers.CLUSTER_HIT_SELECTIONS), the same counts
+    over the selected rechits only are added as ``nHits<SYS>Sel``.
+    """
     if not ctx.has_truth:
         return               # _empty_llps already carries the fields
-    barrel, endcap = _rpc_regions(ctx.events)
-    nhits = {}
-    for sys, rechits in (("CSC", ctx.events.cscRechits),
-                         ("DT", ctx.events.dtRecHits),
-                         ("RPC", ctx.events.rpcRecHits),
-                         # The two RPC regions on their own: the denominators
-                         # of the merged clustering (see _step_llp_reco).
-                         ("RPCBarrel", barrel), ("RPCEndcap", endcap)):
-        nhits[sys] = ak.values_astype(
-            ak.sum(ctx.match_key[:, :, None] == rechits.llpIdx[:, None, :], axis=2),
-            np.int64)
+    variants = [("", {c: ctx.events[c] for c in CLUSTER_HIT_SELECTIONS})]
+    if ctx.has_hit_selection:
+        variants.append(("Sel", ctx.cluster_rechits))
     llp = ctx.llp
-    for sys in ("CSC", "DT", "RPC", "RPCBarrel", "RPCEndcap"):
-        llp = ak.with_field(llp, nhits[sys], "nHits" + sys)
-    ctx.llp = ak.with_field(llp, nhits["CSC"] + nhits["DT"] + nhits["RPC"], "nHitsTotal")
+    for suffix, rechits in variants:
+        for sys, n in _llp_hit_counts(rechits, ctx.match_key).items():
+            llp = ak.with_field(llp, n, "nHits" + sys + suffix)
+    ctx.llp = llp
 
 
 def _step_llp_reco(ctx):
@@ -382,9 +542,15 @@ def _step_llp_reco(ctx):
         # With rpc_mode: merge the cluster also holds the RPC rechits of the
         # region it covers, so those count towards the LLP's hits in "this
         # system" (see _hit_fields; under "match" they do not).
-        nh = sum(llp["nHits" + name] for name in _hit_fields(SYS, ctx.settings))
-        frac = ak.where(nh > 0, best / ak.where(nh > 0, nh, 1), np.nan)
-        llp = ak.with_field(llp, frac, "clusterHitFrac" + SYS)
+        # The plain fraction is over every rechit, so it also measures what
+        # a rechit preselection lost; the "Sel" one is over the preselected
+        # rechits only, i.e. the clustering's own efficiency.
+        suffixes = ("", "Sel") if ctx.has_hit_selection else ("",)
+        for suffix in suffixes:
+            nh = sum(llp["nHits" + name + suffix]
+                     for name in _hit_fields(SYS, ctx.settings))
+            frac = ak.where(nh > 0, best / ak.where(nh > 0, nh, 1), np.nan)
+            llp = ak.with_field(llp, frac, "clusterHitFrac" + SYS + suffix)
     for sys, SYS in _CLUSTER_SYSTEMS:
         if sys in reco:
             llp = ak.with_field(llp, reco[sys], "reco" + SYS)
@@ -424,6 +590,16 @@ def _step_llp_shape(ctx):
                 events, ["cscRechits", "dtRecHits", "rpcRecHits"],
                 ctx.match_key, ctx.settings).items():
             llp = ak.with_field(llp, ak.unflatten(v, nllp), f + "Total")
+    if ctx.has_truth and ctx.has_hit_selection:
+        # The same spreads over the preselected rechits only ("Sel").  The
+        # per-rechit drLLP written above stays the all-rechit one.
+        sel = ctx.cluster_rechits
+        for sys, colls in (("CSC", ["cscRechits"]), ("DT", ["dtRecHits"]),
+                           ("RPC", ["rpcRecHits"]),
+                           ("Total", ["cscRechits", "dtRecHits", "rpcRecHits"])):
+            for f, v in _llp_rechit_dr(sel, colls, ctx.match_key,
+                                       ctx.settings).items():
+                llp = ak.with_field(llp, ak.unflatten(v, nllp), f + sys + "Sel")
     ctx.events, ctx.llp = events, llp
 
 
@@ -431,6 +607,7 @@ _STEP_FUNCS = {
     "jerc": _step_jerc,
     "jet_id": _step_jet_id,
     "clusters": _step_clusters,
+    "cluster_fields": _step_cluster_fields,
     "cluster_isolation": _step_cluster_isolation,
     "llp": _step_llp,
     "llp_hits": _step_llp_hits,

@@ -2,7 +2,8 @@
 
 ## DBSCAN clustering memory scales as N² per event
 
-(`cluster_algorithm: dbscan`, the default; CA via fastjet does not build the
+(`cluster_algorithm: dbscan`, pinned in most shipped sets; CA via fastjet, the
+package default since 2026-12-10, does not build the
 matrix.)
 
 `custom/clustering.py:dbscan_labels` clusters each event with a **precomputed

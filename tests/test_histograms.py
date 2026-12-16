@@ -425,6 +425,25 @@ def test_an_entry_takes_its_variable_from_the_catalog(tmp_path):
     assert (wide["bins"], wide["hi"], wide["log_y"]) == (20, 400, False)
 
 
+def test_xlim_is_a_display_key_on_two_bin_edges(tmp_path):
+    """xlim: [lo, hi] is kept for the plot; the catalog may carry it too."""
+    from suep_plot.config import ConfigError
+
+    catalog = {**CATALOG, "met": {**CATALOG["met"], "xlim": [0, 100]}}
+    defs = _region(tmp_path, "met", {"var": "met", "name": "met_mid", "xlim": [40, 160]},
+                   variables=catalog)
+    assert defs["r/met"]["xlim"] == [0, 100]
+    assert defs["r/met_mid"]["xlim"] == [40, 160]
+
+    # Not on a bin edge (met: 10 bins of 20), reversed, or on a 2D entry.
+    for bad, match in (([0, 50], "not on a bin edge"), ([100, 0], "lo < hi"),
+                       ("0-100", "lo < hi")):
+        with pytest.raises(ConfigError, match=match):
+            _region(tmp_path, {"var": "met", "xlim": bad})
+    with pytest.raises(ConfigError, match="1D histograms only"):
+        _region(tmp_path, {"x": "met", "y": "jet_pt", "xlim": [0, 100]})
+
+
 def test_an_entry_can_move_one_end_of_the_range(tmp_path):
     met = _region(tmp_path, {"var": "met", "hi": 400})["r/met"]
 

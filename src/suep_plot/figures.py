@@ -46,14 +46,23 @@ def _fold_flow(sh: hist.Hist) -> hist.Hist:
 
 
 def prep_1d(sh: hist.Hist, hist_cfg: dict) -> hist.Hist:
-    """Apply plot-time transforms (rebin, overflow folding) to a 1D slice.
+    """Apply plot-time transforms (x range, rebin, overflow folding) to a 1D slice.
 
-    Under/overflow is folded into the first/last visible bin by default, so
-    every entry is on the canvas and normalized curves are normalized over the
-    same population even when samples spill out of the axis range by different
-    amounts.  ``flow: none`` in the histogram config opts out and drops the
-    out-of-range entries instead.
+    ``xlim: [lo, hi]`` cuts the axis at those bin edges (checked when the
+    config loads); the entries of the bins cut away join the under/overflow,
+    and are treated like it.  Under/overflow is folded into the first/last
+    visible bin by default, so every entry is on the canvas and normalized
+    curves are normalized over the same population even when samples spill
+    out of the axis range by different amounts.  ``flow: none`` in the
+    histogram config opts out and drops the out-of-range entries instead.
     """
+    xlim = hist_cfg.get("xlim")
+    if xlim:
+        # Bin indices of the two edges, not hist.loc: a float edge such as 0.3
+        # may sit a rounding error inside the neighbouring bin.
+        edges = sh.axes[0].edges
+        lo, hi = (int(np.argmin(np.abs(edges - v))) for v in xlim)
+        sh = sh[lo:hi]
     rebin = int(hist_cfg.get("rebin") or 0)
     if rebin > 1:
         sh = sh[:: hist.rebin(rebin)]
@@ -117,6 +126,62 @@ def _series(h: hist.Hist, sample_defs: dict):
                cfg.get("linestyle", "-"), cfg.get("marker", "o"))
 
 
+# Up to this many legend entries keep matplotlib's own placement (one column
+# wherever it overlaps least).  More entries -- the twelve-point signal grid --
+# take two columns in the upper right, and the y-axis grows until the legend
+# sits above the highest curve: a twelve-entry column landed on the curves
+# wherever it went.  scripts/compare_sig_bkg.py switches at the same count.
+LEGEND_ONE_COLUMN_MAX = 10
+LEGEND_FONTSIZE = 18
+LEGEND_FONTSIZE_TWO_COLUMNS = 14
+
+
+def _raise_y_top(ax) -> bool:
+    """Raise the top of the y-axis one step; False when it cannot grow.
+
+    A step is about 0.85 decade on a log axis (at most 90% of the decades
+    already drawn), a third of the range on a linear one.
+    """
+    lo, hi = ax.get_ylim()
+    if ax.get_yscale() == "log":
+        if lo <= 0 or hi <= lo:
+            return False
+        ax.set_ylim(lo, hi * 10 ** min(0.85, 0.9 * np.log10(hi / lo)))
+    else:
+        ax.set_ylim(lo, lo + (hi - lo) * 1.34)
+    return True
+
+
+def _legend_above_data(fig, ax, legend, tries: int = 12) -> None:
+    """Grow the y-axis until *legend*'s bottom edge clears the highest drawn point.
+
+    The legend's real rendered box is compared with the data's peak, both as
+    axes fractions, after every step -- the height of a legend of long sample
+    names is not worth estimating in advance.
+    """
+    y_max = ax.dataLim.y1
+    if not np.isfinite(y_max):
+        return
+    for _ in range(tries):
+        fig.canvas.draw()
+        to_axes = ax.transAxes.inverted()
+        legend_bottom = to_axes.transform(legend.get_window_extent().p0)[1]
+        peak = to_axes.transform(ax.transData.transform((ax.get_xlim()[0], y_max)))[1]
+        if peak < legend_bottom - 0.02 or not _raise_y_top(ax):
+            return
+
+
+def _draw_legend(fig, ax, title=None) -> None:
+    """The legend: one column up to LEGEND_ONE_COLUMN_MAX entries, else two above the data."""
+    n_entries = len(ax.get_legend_handles_labels()[1])
+    if n_entries <= LEGEND_ONE_COLUMN_MAX:
+        ax.legend(fontsize=LEGEND_FONTSIZE, loc="best", title=title, title_fontsize=16)
+        return
+    legend = ax.legend(fontsize=LEGEND_FONTSIZE_TWO_COLUMNS, loc="upper right", ncol=2,
+                       title=title, title_fontsize=16)
+    _legend_above_data(fig, ax, legend)
+
+
 def _finish(fig, ax, output_dir: str, name: str, formats, *,
             lumi=None, has_data=False, xlabel=None, ylabel=None, legend=True,
             annotation=None):
@@ -131,7 +196,7 @@ def _finish(fig, ax, output_dir: str, name: str, formats, *,
     if ylabel is not None:
         ax.set_ylabel(ylabel)
     if legend:
-        ax.legend(fontsize=18, loc="best", title=annotation, title_fontsize=16)
+        _draw_legend(fig, ax, title=annotation)
     elif annotation:
         ax.text(0.03, 0.97, annotation, transform=ax.transAxes, ha="left",
                 va="top", fontsize=16)

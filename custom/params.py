@@ -92,7 +92,7 @@ def quantiles(v):
 
 # ── The schema: parameter -> (default, validator) ──────────────────
 PARAM_SPEC = {
-    "cluster_algorithm":   ("dbscan", one_of(*CLUSTER_ALGORITHMS)),
+    "cluster_algorithm":   ("ca", one_of(*CLUSTER_ALGORITHMS)),
     "cluster_eps":         (0.4, positive),
     "cluster_min_samples": (10, positive_int),
     "rpc_min_samples":     (10, positive_int),
@@ -106,22 +106,38 @@ PARAM_SPEC = {
     "jerc_era":            ("2024_Summer24", text),
     "jerc_algo":           ("AK4PFPuppi", text),
     "jerc_data_tag":       (None, optional_str),
+    # True in a set that reads cluster ntuples (suep-skim): the clusters come
+    # with the events, so no step may make them again (see CACHED_STEPS).
+    "cached_clusters":     (False, boolean),
 }
 
 DEFAULT_PARAMS = {name: default for name, (default, _) in PARAM_SPEC.items()}
 
 # Optional helpers, in the order derive() runs them, each with the steps it
-# needs.  A config's ``steps:`` list selects a subset; the default is all.
+# needs.  A config's ``steps:`` list selects a subset; the default is all
+# but the CACHED_ONLY_STEPS.
 STEP_DEPS = {
     "jerc": (),
     "jet_id": (),
     "clusters": (),
+    "cluster_fields": ("clusters",),
     "cluster_isolation": ("clusters",),
     "llp": (),
     "llp_hits": ("llp",),
     "llp_reco": ("clusters", "llp_hits"),
     "llp_shape": ("llp",),
 }
+
+
+# The steps a cached_clusters set may run: on the stored, already corrected
+# jets and the stored clusters.  jerc would correct the jets twice; the
+# others would rebuild what the ntuple holds.  cluster_fields recomputes the
+# stored clusters' hit-based fields from their rechits (``clusterIdx``), so a
+# field added to the clustering reaches an ntuple without a re-skim.
+CACHED_STEPS = ("jet_id", "cluster_fields", "cluster_isolation")
+# Steps that only mean something on cached clusters: a set that clusters has
+# the fields already.
+CACHED_ONLY_STEPS = ("cluster_fields",)
 
 
 class Settings(NamedTuple):
@@ -178,13 +194,28 @@ def configure(cfg=None) -> Settings:
         except ValueError as e:
             raise ValueError(f"columns.yaml: {name} {e}") from None
 
-    steps = list(cfg["steps"] or []) if "steps" in cfg else list(STEP_DEPS)
+    steps = (list(cfg["steps"] or []) if "steps" in cfg
+             else [s for s in STEP_DEPS if s not in CACHED_ONLY_STEPS])
     unknown = [s for s in steps if s not in STEP_DEPS]
     if unknown:
         raise ValueError(f"columns.yaml steps: unknown {unknown}; "
                          f"known: {list(STEP_DEPS)}")
+    if params["cached_clusters"]:
+        refused = [s for s in steps if s not in CACHED_STEPS]
+        if refused:
+            raise ValueError(f"columns.yaml steps: {refused} with cached_clusters: "
+                             f"true; a set reading cluster ntuples runs only "
+                             f"{list(CACHED_STEPS)}")
+    else:
+        refused = [s for s in steps if s in CACHED_ONLY_STEPS]
+        if refused:
+            raise ValueError(f"columns.yaml steps: {refused} only with "
+                             "cached_clusters: true (it recomputes the fields of "
+                             "stored clusters; a set that clusters has them)")
     for step in steps:
-        missing = [d for d in STEP_DEPS[step] if d not in steps]
+        # Cached clusters stand in for the 'clusters' step.
+        missing = [d for d in STEP_DEPS[step] if d not in steps
+                   and not (d == "clusters" and params["cached_clusters"])]
         if missing:
             raise ValueError(f"columns.yaml steps: '{step}' needs {missing}, "
                              "which this config does not enable")

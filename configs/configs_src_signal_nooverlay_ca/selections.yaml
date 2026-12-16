@@ -1,0 +1,124 @@
+# ── SM backgrounds: the three cluster populations ─────────────────
+# The same expressions and thresholds as the src cut of configs_mds_src_dy_jet,
+# _dy_muon and _dy_iso (see those for the reasoning), under their own names so
+# one set can hold all three.  The prompt-object definitions are those of
+# configs_src_signal and of overlay.yaml's DataClean (jet_sel_foriso,
+# muon_sel_foriso): keep them in step.  in_jet and on_muon overlap (a muon in a jet);
+# iso is the exact complement of their union.
+
+# The axes the _repeat blocks below loop over.
+_axes:
+  systems:
+  - {SYS: csc, SYSU: CSC}
+  - {SYS: dt, SYSU: DT}
+  # Minimum cluster sizes, per system: <SYS>_cluster_size_<NAME> below.
+  # 'small' (>= 10) is the clustering's own minimum (cluster_min_samples), so
+  # it drops nothing under CA, whose clusters all keep at least 10 hits.
+  system_sizes:
+  - {SYS: csc, NAME: small, CUT: 10}
+  - {SYS: csc, NAME: medium, CUT: 20}
+  - {SYS: csc, NAME: large, CUT: 50}
+  - {SYS: dt, NAME: small, CUT: 10}
+  - {SYS: dt, NAME: medium, CUT: 20}
+  - {SYS: dt, NAME: large, CUT: 50}
+
+# ── Prompt objects the cluster isolation is measured against ──────
+# The 'cluster_isolation' step measures dR from every cluster centroid to the
+# closest object passing these and attaches it as cluster.drMuon / drJet (the
+# keys of helpers.ISO_SELECTIONS).  'collection:' names what the per-object
+# mask is over; tightLepVetoId comes from the 'jet_id' step, since 2024
+# NanoAOD no longer stores Jet_jetId.
+muon_sel_foriso:
+  collection: Muon
+  expression: (events.Muon.pt > 10) & (abs(events.Muon.eta) < 2.4) & events.Muon.looseId
+
+jet_sel_foriso:
+  collection: Jet
+  expression: (events.Jet.pt > 20) & (abs(events.Jet.eta) < 2.4) & (events.Jet.neHEF < 0.8) & (events.Jet.chHEF > 0.1) & events.Jet.tightLepVetoId
+
+# ── Trigger requirements (event level) ────────────────────────────
+# Used by the trig_* event regions of histograms.yaml.  The MET paths are the
+# 2024 menu's: there the MHT threshold equals the MET one (PFMETNoMu130 comes
+# with PFMHTNoMu130, not PFMHTNoMu120).  130 and 140 are tighter versions of
+# 120, so the OR is the 120 path in practice; all three are written out.
+trig_met:
+  label: HLT PFMETNoMu120/130/140
+  expression: events.HLT.PFMETNoMu120_PFMHTNoMu120_IDTight | events.HLT.PFMETNoMu130_PFMHTNoMu130_IDTight | events.HLT.PFMETNoMu140_PFMHTNoMu140_IDTight
+
+trig_dt: {label: HLT_L1MET_DTCluster50, expression: events.HLT.L1MET_DTCluster50}
+
+trig_csc: {label: HLT_CscCluster_Loose, expression: events.HLT.CscCluster_Loose}
+
+# Offline MET on top of the MET trigger (the trig_met region).
+met_200: {label: 'PUPPI $p_T^{\mathrm{miss}}$ > 200 GeV', expression: events.PuppiMET.pt > 200}
+
+csc_cluster_in_jet: {label: '$\Delta R$(cluster, jet) < 0.4', expression: events.cscCluster.drJet < 0.4}
+
+csc_cluster_on_muon: {label: '$\Delta R$(cluster, muon) < 0.4', expression: events.cscCluster.drMuon < 0.4}
+
+dt_cluster_in_jet: {label: '$\Delta R$(cluster, jet) < 0.4', expression: events.dtCluster.drJet < 0.4}
+
+dt_cluster_on_muon: {label: '$\Delta R$(cluster, muon) < 0.4', expression: events.dtCluster.drMuon < 0.4}
+
+# ── Extra cleaning on top of the three populations (histograms.yaml) ──
+# CSC: not every hit in ME1/1, an in-time mean Tpeak and a narrow Tpeak
+# distribution.  DT: an in-time mean RPC BX and less than half the hits in
+# MB1.  Both windows are closed.  A cluster with no timed CSC hit
+# (time NaN) or no RPC hit (rpcBx NaN) fails.
+csc_cluster_not_all_me11: {label: 'ME1/1 fraction < 1', expression: events.cscCluster.chamber11Frac < 1}
+csc_cluster_time_m5_40:
+  label: 'mean $t_{\mathrm{peak}} \in [-5, 40]$ ns'
+  expression: (events.cscCluster.timeStrip >= -5) & (events.cscCluster.timeStrip <= 40)
+csc_cluster_timewidth_25:
+  label: 'time width 75-25% < 25 ns'
+  expression: (events.cscCluster.timeWidth75_25 < 25)
+dt_cluster_rpc_bx_0_2:
+  label: 'mean RPC BX $\in [0, 2]$'
+  expression: (events.dtCluster.rpcBx >= 0) & (events.dtCluster.rpcBx <= 2)
+dt_cluster_mb1_frac_0p5:
+  label: 'fraction in MB1 < 0.5'
+  expression: (events.dtCluster.station1Frac < 0.5)
+
+# Each template is written once and filled in per axis entry.
+_repeat:
+- over: systems
+  defs:
+    # Event-level bookkeeping (cutflow.txt)
+    has_<SYS>_cluster: ak.num(events.<SYS>Cluster) >= 1
+
+    # Cluster isolation from prompt activity.  In events with no muon / jet
+    # at all the field carries the sentinel NO_OBJECT_DR = 999, so those
+    # maximally isolated clusters pass the same comparison with no special
+    # case.
+    <SYS>_cluster_iso_muon: events.<SYS>Cluster.drMuon >= 0.4
+    <SYS>_cluster_iso_jet: events.<SYS>Cluster.drJet >= 0.4
+
+    # RPC content of the cluster: whether it picked up any RPC rechit at all,
+    # and whether its innermost hit came from something other than RPC.
+    <SYS>_cluster_has_rpc: events.<SYS>Cluster.nRPCHits > 0
+    <SYS>_cluster_first_not_rpc: events.<SYS>Cluster.firstSystem != 2
+    <SYS>_cluster_iso:
+      label: $\Delta R$(cluster, jet and muon) $\geq$ 0.4
+      expression: (events.<SYS>Cluster.drJet >= 0.4) & (events.<SYS>Cluster.drMuon >= 0.4)
+- over: system_sizes
+  defs:
+    <SYS>_cluster_size_<NAME>:
+      label: '$N_{\mathrm{hits}} \geq <CUT>$'
+      expression: events.<SYS>Cluster.size >= <CUT>
+
+# ── Event noise filters (the prefilter, histograms.yaml) ──────────
+# The eight MET / noise filter flags, all required; overlay.yaml's
+# zerobias.event_filters applies the same eight to the ZeroBias pool.
+noise_filters:
+  label: noise filters
+  expression: >-
+    events.Flag.goodVertices & events.Flag.globalSuperTightHalo2016Filter & events.Flag.EcalDeadCellTriggerPrimitiveFilter & events.Flag.BadPFMuonFilter & events.Flag.BadPFMuonDzFilter & events.Flag.hfNoisyHitsFilter & events.Flag.eeBadScFilter & events.Flag.ecalBadCalibFilter
+
+# ── CSC rechit preselection before clustering ─────────────────────
+# Only the CSC rechits passing this are clustered (the rechit collection
+# itself, and the plain llp.nHits*/clusterHitFrac* fields, keep every rechit;
+# the *Sel twins count the selected ones).
+# See docs/derived-columns.md, "Rechit preselection before clustering".
+csc_rechit_forclustering:
+  collection: cscRechits
+  expression: "(events.cscRechits.Tpeak > -20) & (events.cscRechits.Tpeak < 40) & ((events.cscRechits.Tpeak - events.cscRechits.Twire) > -50) & ((events.cscRechits.Tpeak - events.cscRechits.Twire) < 25)"

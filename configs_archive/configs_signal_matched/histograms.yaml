@@ -1,0 +1,144 @@
+# ── Gen-matched clusters of the twelve Gen3 signal points ─────────
+# One region, no event selection and no prefilter: every event of every
+# sample is filled.  Event variables are filled once per event; the cluster
+# variables once per gen-matched CSC / DT cluster.
+
+regions:
+  all:
+    label: all events
+    evt_vars:
+    # Wider than the catalog's 0-500 GeV: 4.4% of the mMed=1000 events are above.
+    - {var: puppi_met, bins: [50, 0, 1000]}
+    - {var: csc_cluster_n, bins: [21, -0.5, 20.5]}
+    - {var: dt_cluster_n, bins: [21, -0.5, 20.5]}
+    - {var: csc_cluster_n_matched, bins: [21, -0.5, 20.5]}
+    - {var: dt_cluster_n_matched, bins: [21, -0.5, 20.5]}
+    # LLPs per event, measured on one file per point: 7-39 for mMed=125,
+    # 61-269 for mMed=1000 (catalog: 0-60).  Integer bins.
+    - {var: llp_n, bins: [300, 0, 300]}
+    objects:
+      csc_matched:
+        cut: csc_cluster_matched
+        label: CSC clusters, gen-matched to an LLP
+        # configs_src_signal's CSC list, plus the two truth-match variables at
+        # the end.
+        vars:
+        - csc_cluster_size
+        - csc_cluster_eta
+        - csc_cluster_phi
+        - csc_cluster_eta_spread
+        - csc_cluster_phi_spread
+        - csc_cluster_nstation
+        - csc_cluster_time
+        - csc_cluster_nlayer
+        - csc_cluster_station_span
+        - csc_cluster_first_chamber
+        - csc_cluster_first_station
+        - csc_cluster_avg_station
+        - csc_cluster_max_station_frac
+        - csc_cluster_me1_frac
+        - csc_cluster_me11_frac
+        - csc_cluster_me12_frac
+        - csc_cluster_layer_hits_mean
+        - csc_cluster_layer_hits_rms
+        - csc_cluster_layer_hits_relrms
+        - csc_cluster_max_layer_frac
+        - csc_cluster_nzlayer
+        - csc_cluster_zlayer_hits_mean
+        - csc_cluster_zlayer_hits_rms
+        - csc_cluster_zlayer_hits_relrms
+        - csc_cluster_max_zlayer_frac
+        - csc_cluster_r_spread
+        - csc_cluster_z_spread
+        - csc_cluster_dr_muon
+        - csc_cluster_dr_jet
+        - {name: csc_cluster_dr_muon_vs_jet, x: csc_cluster_dr_muon, y: csc_cluster_dr_jet}
+        - csc_cluster_first_system
+        - csc_cluster_n_rpc_hits
+        - csc_cluster_n_rpc_hits_bx0
+        - csc_cluster_oot_hit_frac
+        - {var: csc_cluster_rpc_bx, selections: [csc_cluster_has_rpc]}
+        - {var: csc_cluster_rpc_bx_median, selections: [csc_cluster_has_rpc]}
+        - {var: csc_cluster_rpc_bx_spread, selections: [csc_cluster_has_rpc]}
+        - {name: csc_cluster_rpc_bx_vs_size, x: csc_cluster_size, y: csc_cluster_rpc_bx, selections: [csc_cluster_has_rpc]}
+        - csc_cluster_rpc_hit_frac
+        - {var: csc_cluster_rpc_out_of_time_frac, selections: [csc_cluster_has_rpc]}
+        - {var: csc_cluster_rpc_time_from_bx, selections: [csc_cluster_has_rpc]}
+        - csc_cluster_time_spread
+        - csc_cluster_time_range
+        - csc_cluster_time_width_90_10
+        - csc_cluster_time_width_84_16
+        - csc_cluster_time_width_75_25
+        - csc_cluster_oot_hit_frac_m5_25
+        - csc_cluster_oot_hit_frac_m5_40
+        - {name: csc_cluster_time_vs_spread, x: csc_cluster_time, y: csc_cluster_time_spread}
+        - {name: csc_cluster_time_vs_rpc_bx_time, x: csc_cluster_time, y: csc_cluster_rpc_time_from_bx, selections: [csc_cluster_has_rpc]}
+        # CSC cluster times (custom/clustering.py): csc_cluster_time above is
+        # the CMSSW mean of (Tpeak+Twire)/2 and the spreads above are those of
+        # Tpeak.  Here: the Tpeak and Twire means, Tpeak-Twire, and the spread
+        # family of Twire and of (Tpeak+Twire)/2.
+        - csc_cluster_time_strip
+        - csc_cluster_time_wire
+        - csc_cluster_time_strip_minus_wire
+        - csc_cluster_time_wire_minus_strip_spread
+        - {name: csc_cluster_time_wire_vs_strip, x: csc_cluster_time_strip, y: csc_cluster_time_wire}
+        - csc_cluster_time_spread_wire
+        - csc_cluster_time_range_wire
+        - csc_cluster_time_width_90_10_wire
+        - csc_cluster_time_width_84_16_wire
+        - csc_cluster_time_width_75_25_wire
+        - csc_cluster_oot_hit_frac_wire
+        - csc_cluster_oot_hit_frac_m5_25_wire
+        - csc_cluster_oot_hit_frac_m5_40_wire
+        - csc_cluster_time_spread_comb
+        - csc_cluster_time_range_comb
+        - csc_cluster_time_width_90_10_comb
+        - csc_cluster_time_width_84_16_comb
+        - csc_cluster_time_width_75_25_comb
+        - csc_cluster_oot_hit_frac_comb
+        - csc_cluster_oot_hit_frac_m5_25_comb
+        - csc_cluster_oot_hit_frac_m5_40_comb
+        # Truth match: rechits carrying an LLP's llpIdx, and how many LLPs.
+        - csc_cluster_nmatchedhits
+        - csc_cluster_nmatchedllp
+      dt_matched:
+        cut: dt_cluster_matched
+        label: DT clusters, gen-matched to an LLP
+        # configs_src_signal's DT list, plus the two truth-match variables.
+        vars:
+        - dt_cluster_size
+        - dt_cluster_eta
+        - dt_cluster_phi
+        - dt_cluster_eta_spread
+        - dt_cluster_phi_spread
+        - dt_cluster_nstation
+        - dt_cluster_nlayer
+        - dt_cluster_station_span
+        - dt_cluster_first_chamber
+        - dt_cluster_first_station
+        - dt_cluster_avg_station
+        - dt_cluster_max_station_frac
+        - dt_cluster_mb1_frac
+        - dt_cluster_mb11_frac
+        - dt_cluster_mb12_frac
+        - dt_cluster_layer_hits_mean
+        - dt_cluster_layer_hits_rms
+        - dt_cluster_layer_hits_relrms
+        - dt_cluster_max_layer_frac
+        - dt_cluster_r_spread
+        - dt_cluster_z_spread
+        - dt_cluster_dr_muon
+        - dt_cluster_dr_jet
+        - {name: dt_cluster_dr_muon_vs_jet, x: dt_cluster_dr_muon, y: dt_cluster_dr_jet}
+        - dt_cluster_first_system
+        - dt_cluster_n_rpc_hits
+        - dt_cluster_n_rpc_hits_bx0
+        - {var: dt_cluster_rpc_bx, selections: [dt_cluster_has_rpc]}
+        - {var: dt_cluster_rpc_bx_median, selections: [dt_cluster_has_rpc]}
+        - {var: dt_cluster_rpc_bx_spread, selections: [dt_cluster_has_rpc]}
+        - {name: dt_cluster_rpc_bx_vs_size, x: dt_cluster_size, y: dt_cluster_rpc_bx, selections: [dt_cluster_has_rpc]}
+        - dt_cluster_rpc_hit_frac
+        - {var: dt_cluster_rpc_out_of_time_frac, selections: [dt_cluster_has_rpc]}
+        - {var: dt_cluster_rpc_time_from_bx, selections: [dt_cluster_has_rpc]}
+        - dt_cluster_nmatchedhits
+        - dt_cluster_nmatchedllp

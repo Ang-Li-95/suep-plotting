@@ -1,0 +1,47 @@
+# ── This set's rechit variables (not in the root catalog) ─────────
+# Ranges measured on the gen-matched rechits of one file each of mMed=125
+# mS=2 T=1 and mMed=1000 mS=12 T=2 (5000 events, 2026-12-10):
+#   Tpeak -167..151 ns, Twire -105..111 ns, Tpeak-Twire -188..160 ns,
+#   RPC BX -1..4.
+# cscRechits_E is not plotted: it is -998 (unfilled) for every CSC rechit in
+# these files.
+#
+# The three CSC times are drawn over [-100, 100] ns (user, 2026-12-10); the fill
+# range stays [-200, 200], and the hits outside are folded into the edge bins.
+csc_rechit_tpeak:
+  expression: events.cscRechits.Tpeak
+  bins: [80, -200, 200]
+  label: 'CSC rechit strip $t_{\mathrm{peak}}$ [ns]'
+  log_y: true
+  xlim: [-100, 100]
+csc_rechit_twire:
+  expression: events.cscRechits.Twire
+  bins: [80, -200, 200]
+  label: 'CSC rechit wire time [ns]'
+  log_y: true
+  xlim: [-100, 100]
+csc_rechit_tpeak_minus_twire:
+  expression: events.cscRechits.Tpeak - events.cscRechits.Twire
+  bins: [80, -200, 200]
+  label: 'CSC rechit $t_{\mathrm{peak}} - t_{\mathrm{wire}}$ [ns]'
+  log_y: true
+  xlim: [-100, 100]
+rpc_rechit_bx:
+  expression: events.rpcRecHits.Bx
+  bins: [13, -6.5, 6.5]
+  label: 'RPC rechit BX'
+  log_y: true
+
+# Gen-matched rechits per event, counted on the rechits (llpIdx >= 0), never
+# by summing llp.nHits* (that double counts).  10-hit bins.  The CSC one is in
+# the root catalog (0-1000); its range is widened in histograms.yaml.
+evt_n_dt_rechits_matched:
+  expression: 'ak.sum(events.dtRecHits.llpIdx >= 0, axis=1)'
+  bins: [120, 0, 1200]
+  label: '$N_{\mathrm{DT\ rechits}}$ gen-matched to LLPs'
+  log_y: true
+evt_n_rpc_rechits_matched:
+  expression: 'ak.sum(events.rpcRecHits.llpIdx >= 0, axis=1)'
+  bins: [10, 0, 100]
+  label: '$N_{\mathrm{RPC\ rechits}}$ gen-matched to LLPs'
+  log_y: true

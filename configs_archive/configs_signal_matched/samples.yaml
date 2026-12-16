@@ -1,0 +1,30 @@
+# Datasets come from the central registry; see ../../datasets.yaml.
+#
+# All twelve points of the Gen3 grid: mMed 125 and 1000 x mDark 2, 5, 12 x
+# T 1, 2, all ctau=5 m.  Colours and linestyles are the registry's (colour
+# encodes mDark; '-' / '--' for mMed=125 T=1 / 2, ':' / '-.' for mMed=1000).
+# The labels are configs_src_signal's short ones, which name mMed for both
+# masses (the registry labels of the mMed=125 points do not).
+#
+# The mMed=1000 points carry about five times the gen-matched clusters per
+# event, so their jobs need more memory (configs_src_signal ran them at
+# --chunk-size 5000 --mem 32000).
+#
+# files_per_job: the shard size suep-submit uses.  Sizing 2026-12-09 (one
+# 20k-event file, 1 worker, chunk 5000): mMed=125 mS=2 T=1 1.7 min and 1.2 GB,
+# mMed=1000 mS=2 T=1 10.5 min and 16.2 GB peak RSS.  So 5 files per task for
+# mMed=125 and 1 for mMed=1000 gives tasks of about 10 min each.
+_registry: ../../datasets.yaml
+
+suep_mDark2_temp1: {label: '$m_{\mathrm{Med}}$=125, $m_{S}$=2, $T$=1', files_per_job: 5}
+suep_mDark2_temp2: {label: '$m_{\mathrm{Med}}$=125, $m_{S}$=2, $T$=2', files_per_job: 5}
+suep_mDark5_temp1: {label: '$m_{\mathrm{Med}}$=125, $m_{S}$=5, $T$=1', files_per_job: 5}
+suep_mDark5_temp2: {label: '$m_{\mathrm{Med}}$=125, $m_{S}$=5, $T$=2', files_per_job: 5}
+suep_mDark12_temp1: {label: '$m_{\mathrm{Med}}$=125, $m_{S}$=12, $T$=1', files_per_job: 5}
+suep_mDark12_temp2: {label: '$m_{\mathrm{Med}}$=125, $m_{S}$=12, $T$=2', files_per_job: 5}
+suep_mMed1000_mDark2_temp1: {label: '$m_{\mathrm{Med}}$=1000, $m_{S}$=2, $T$=1', files_per_job: 1}
+suep_mMed1000_mDark2_temp2: {label: '$m_{\mathrm{Med}}$=1000, $m_{S}$=2, $T$=2', files_per_job: 1}
+suep_mMed1000_mDark5_temp1: {label: '$m_{\mathrm{Med}}$=1000, $m_{S}$=5, $T$=1', files_per_job: 1}
+suep_mMed1000_mDark5_temp2: {label: '$m_{\mathrm{Med}}$=1000, $m_{S}$=5, $T$=2', files_per_job: 1}
+suep_mMed1000_mDark12_temp1: {label: '$m_{\mathrm{Med}}$=1000, $m_{S}$=12, $T$=1', files_per_job: 1}
+suep_mMed1000_mDark12_temp2: {label: '$m_{\mathrm{Med}}$=1000, $m_{S}$=12, $T$=2', files_per_job: 1}

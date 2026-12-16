@@ -24,6 +24,7 @@ package, see [configuration.md](configuration.md) and [running.md](running.md).
 | `slurm.py`, `status.py` | submission, completion check, resubmission |
 | `corrections.py`, `reweights.py`, `jme.py` | scale factors, reweights, JEC/JER |
 | `overlay.py`, `overlay_pool.py`, `propagation.py` | `overlay.yaml`: cleaning the simulated muon rechits and adding ZeroBias ones; which ZeroBias event goes with which simulated one; the helix model behind the cleaning |
+| `skim.py` | `suep-skim`: cluster ntuples, and reading them back (`docs/ntuples.md`) |
 | `cli.py`, `configtool.py` | the commands |
 | `custom/` | the MDS derived columns: `columns.py` (pipeline), `clustering.py`, `llp.py`, `helpers.py`, `params.py` |
 
@@ -248,6 +249,31 @@ Running it and checking a run: [overlay.md](overlay.md).
 - **Merged rechits are plain records.** The simulated half carries NanoEvents
   parameters the ZeroBias half lacks; concatenated as they are, awkward would
   make a union type. Both halves are rebuilt from the same field list first.
+
+## Cluster ntuples (`skim.py`)
+
+How to use them: [ntuples.md](ntuples.md).
+
+- **One front half.** `processor.select_and_overlay` (lumi mask, prefilter,
+  overlay) is called by both `SuepProcessor.process` and `skim_file`, so an
+  ntuple holds exactly the events a direct run derives from. A direct run and
+  a skim-then-read run of one file agree bin for bin.
+- **NanoAOD-style ROOT, not parquet.** The reading run then goes through the
+  coffea Runner and NanoAODSchema unchanged, with every behaviour and
+  expression as before. The price is NanoAOD's single level of nesting, so
+  the two doubly-jagged cluster fields are stored flat and rebuilt
+  (`restore_nested`).
+- **Not the coffea Runner for writing.** One ordered output file per input
+  file makes resubmission and bookkeeping simple. The Runner hands chunks to
+  workers in any order.
+- **Counts, not the events, for normalisation.** Only prefiltered events are
+  stored (about 8 % of the background). `sumw` and `nevents` must still be
+  those of the whole input, so each file carries them.
+- **Provenance is checked, not trusted.** The cluster definition is frozen in
+  the file. A reading set whose clustering parameters or rechit preselection
+  differ would plot clusters it does not describe, so the run stops.
+  `cached_clusters` allows only `jet_id` and `cluster_isolation`: `jerc` on
+  stored jets would apply the JEC twice.
 
 ## Clustering (`custom/clustering.py`)
 

@@ -488,9 +488,22 @@ def submit(argv=None):
                         help="Submit into an output directory that already holds a "
                              "run: its slurm/ is moved aside to slurm.prev-<time>, "
                              "and its pickles are ignored as stale")
+    parser.add_argument("--skim", action="store_true",
+                        help="Run suep-skim instead of suep-run: write cluster "
+                             "ntuples to --ntuple-dir (see docs/ntuples.md)")
+    parser.add_argument("--ntuple-dir", default=None,
+                        help="(with --skim) where the ntuples go: <dir>/<sample>/")
+    parser.add_argument("-f", "--force", action="store_true",
+                        help="(with --skim) remake ntuples that already exist under "
+                             "--ntuple-dir instead of keeping them")
     args = parser.parse_args(argv)
 
     _check_config_dir(args.config_dir)
+    if args.skim != (args.ntuple_dir is not None):
+        raise SystemExit("ERROR: --skim and --ntuple-dir go together")
+    if args.force and not args.skim:
+        raise SystemExit("ERROR: --force is for --skim; suep-run tasks always redo "
+                         "their sample")
 
     from .slurm import submit_jobs
     submit_jobs(
@@ -509,8 +522,59 @@ def submit(argv=None):
         files_per_job=args.files_per_job,
         dry_run=args.dry_run,
         overwrite=args.overwrite,
+        ntuple_dir=args.ntuple_dir,
+        force_skim=args.force,
     )
     write_run_info(args.output_dir, args.config_dir, "suep-submit", args)
+    return 0
+
+
+def skim(argv=None):
+    """Write cluster ntuples (``suep-skim``)."""
+    parser = _parser(
+        "suep-skim", "Run a set's lumi mask, prefilter, ZeroBias overlay and "
+        "derived columns (clustering) once, and write the events as NanoAOD-style "
+        "cluster ntuples, one per input file, to <ntuple-dir>/<sample>/.  A set "
+        "whose samples say 'ntuple: true' then fills from them (docs/ntuples.md).",
+        epilog="Examples:\n"
+               "  suep-skim -c configs/configs_src_signal_ca -o $SUEP_OUT/skim_sig \\\n"
+               "      --ntuple-dir $SCRATCHDIR/ntuples/test -s clusters_llp --file-range 0:1 --part 0\n"
+               "  suep-submit --skim --ntuple-dir root://eos.grid.vbc.ac.at//eos/.../<tag> ...\n"
+               "\nThe run directory (-o) holds the overlay plans and one manifest "
+               "pickle per task, so suep-status works on it.")
+    parser.add_argument("-c", "--config-dir", required=True,
+                        help="The config set that clusters (not an _ntuple set)")
+    parser.add_argument("-o", "--output-dir", required=True,
+                        help="Run directory: overlay plans, manifests, Slurm area")
+    parser.add_argument("--ntuple-dir", required=True,
+                        help="Where the ntuples go (a directory or a root:// URL)")
+    parser.add_argument("-s", "--samples", nargs="*", default=None,
+                        help="Skim only these samples (default: all)")
+    parser.add_argument("--chunk-size", type=int, default=10_000, help="Events per chunk")
+    parser.add_argument("-f", "--force", action="store_true",
+                        help="Redo files already at their destination")
+    parser.add_argument("--file-list", default=None, metavar="PATH",
+                        help="Skim exactly the files listed in PATH; needs a single "
+                             "--samples")
+    parser.add_argument("--file-range", default=None, metavar="START:END",
+                        help="Skim only files [START, END) of the sample (needs --part)")
+    parser.add_argument("--part", default=None, metavar="TAG",
+                        help="Shard tag: the manifest is <sample>.part<TAG>.pkl")
+    args = parser.parse_args(argv)
+
+    _check_config_dir(args.config_dir)
+    file_range = _parse_file_range(args.file_range)
+    if file_range and args.part is None:
+        raise SystemExit("ERROR: --file-range needs --part (the manifest would "
+                         "otherwise claim the whole sample)")
+    file_list = _read_file_list(args.file_list, args.samples)
+    if file_list is None:
+        write_run_info(args.output_dir, args.config_dir, "suep-skim", args)
+
+    from .skim import run_skim
+    run_skim(args.config_dir, args.output_dir, args.ntuple_dir, args.samples,
+             args.chunk_size, file_list=file_list, part=args.part,
+             file_range=file_range, force=args.force)
     return 0
 
 
@@ -588,7 +652,8 @@ def config(argv=None):
 
 
 _COMMANDS = {"run": run, "plot": plot, "submit": submit, "status": status,
-             "reweight": reweight, "config": config, "overlay-plan": overlay_plan}
+             "reweight": reweight, "config": config, "overlay-plan": overlay_plan,
+             "skim": skim}
 
 
 def main(argv=None):
@@ -597,7 +662,8 @@ def main(argv=None):
     if not argv or argv[0] in ("-h", "--help"):
         print(f"usage: python -m suep_plot.cli {{{','.join(_COMMANDS)}}} [options]")
         print("       (or the console scripts suep-run / suep-plot / suep-submit / "
-              "suep-status / suep-reweight / suep-config / suep-overlay-plan)")
+              "suep-status / suep-reweight / suep-config / suep-overlay-plan / "
+              "suep-skim)")
         print("each command takes -h")
         return 0 if argv and argv[0] in ("-h", "--help") else 2
     if argv[0] == "--version":

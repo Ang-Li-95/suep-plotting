@@ -213,6 +213,12 @@ from the first pickle read.
 
 ---
 
+## Cluster ntuples
+
+To try cluster selections without clustering again, skim once with
+`suep-submit --skim --ntuple-dir <dir>` and fill with the matching
+`configs/*_ntuple` set. See [ntuples.md](ntuples.md).
+
 ## Where outputs go
 
 `-o` defaults to `./output` (`suep-plot`: `<run>/plots`). Keep real runs out

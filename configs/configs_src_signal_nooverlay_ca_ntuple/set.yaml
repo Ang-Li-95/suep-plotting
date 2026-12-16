@@ -1,0 +1,11 @@
+# Reads the cluster ntuples of configs_src_signal_nooverlay_ca (suep-skim, docs/ntuples.md) instead of
+# the MDSNano: everything is inherited from configs_src_signal_nooverlay_ca except samples.yaml (the
+# ntuple files) and columns.yaml (cached_clusters: true, only the isolation
+# is redone).  The lumi mask, ZeroBias overlay, JEC and clustering are those
+# stored in the ntuple; a run stops if this set's clustering parameters or
+# rechit preselection differ from the ones the ntuple was made with.
+#
+# To try other cluster cuts, copy selections.yaml / histograms.yaml of
+# configs_src_signal_nooverlay_ca here and edit them: a file of the set itself wins over the inherited one.
+extends: ../configs_src_signal_nooverlay_ca
+description: "configs_src_signal_nooverlay_ca, read from the cluster ntuples src_signal_ca_v2"

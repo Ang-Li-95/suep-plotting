@@ -1,0 +1,6 @@
+# A variant of configs_src_signal_nooverlay: everything is inherited except
+# columns.yaml and (since 2026-12-10, the CSC rechit preselection)
+# selections.yaml, the two files that differ.  Created 2026-12-06: the signal for
+# configs_src_bkg_zb_ca's stack, under the same CA clustering.
+extends: ../configs_src_signal_nooverlay
+description: "configs_src_signal_nooverlay with Cambridge/Aachen clustering (R = 0.4, min cluster size 10) on CSC rechits with -20<Tpeak<40, -50<Tpeak-Twire<25"

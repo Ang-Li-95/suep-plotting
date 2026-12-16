@@ -1,0 +1,10 @@
+# The same signal ntuples as configs_src_signal_ca_ntuple (made by configs_src_signal_ca
+# with the looser prefilter noise_filters; this set's trigger prefilter is applied on
+# reading).  The ntuple directories carry configs_src_signal_ca's sample names.
+_extends: ../configs_src_signal_nooverlay_ca
+suep_mDark2_temp1: {ntuple: true, files: [root://eos.grid.vbc.ac.at//eos/vbc/experiments/cms/store/user/lian/MDSnano_clusters/src_signal_ca_v2/clusters_llp]}
+suep_mDark2_temp2: {ntuple: true, files: [root://eos.grid.vbc.ac.at//eos/vbc/experiments/cms/store/user/lian/MDSnano_clusters/src_signal_ca_v2/clusters_llp_temp2]}
+suep_mDark5_temp1: {ntuple: true, files: [root://eos.grid.vbc.ac.at//eos/vbc/experiments/cms/store/user/lian/MDSnano_clusters/src_signal_ca_v2/clusters_llp_mdark5_temp1]}
+suep_mDark5_temp2: {ntuple: true, files: [root://eos.grid.vbc.ac.at//eos/vbc/experiments/cms/store/user/lian/MDSnano_clusters/src_signal_ca_v2/clusters_llp_mdark5_temp2]}
+suep_mDark12_temp1: {ntuple: true, files: [root://eos.grid.vbc.ac.at//eos/vbc/experiments/cms/store/user/lian/MDSnano_clusters/src_signal_ca_v2/clusters_llp_mdark12_temp1]}
+suep_mDark12_temp2: {ntuple: true, files: [root://eos.grid.vbc.ac.at//eos/vbc/experiments/cms/store/user/lian/MDSnano_clusters/src_signal_ca_v2/clusters_llp_mdark12_temp2]}

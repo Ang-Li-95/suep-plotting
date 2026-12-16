@@ -1,0 +1,33 @@
+# ── SM backgrounds: QCD, W+jets, Z->nunu, ttbar ───────────────────
+# 22 datasets with real cross sections (../../datasets.yaml), so these runs
+# are plotted with --lumi, which also sums the HT / jet bins of a process into
+# one stack entry (their `process:` in the registry).
+#
+# Every file of each dataset (the first-1,000-files cap was lifted on
+# 2026-11-24).  The xs/sumw weight uses the sumw of the files actually
+# processed, so a partial dataset (one still being produced) is normalized
+# correctly.
+_registry: ../../datasets.yaml
+
+qcd_ht100to200:
+qcd_ht200to400:
+qcd_ht400to600:
+qcd_ht600to800:
+qcd_ht800to1000:
+qcd_ht1000to1200:
+qcd_ht1200to1500:
+qcd_ht1500to2000:
+qcd_ht2000:
+wlnu_1j:
+wlnu_2j:
+wlnu_3j:
+wlnu_4j:
+zvv_ht100to200:
+zvv_ht200to400:
+zvv_ht400to800:
+zvv_ht800to1500:
+zvv_ht1500to2500:
+zvv_ht2500:
+tt_4q:
+tt_lnu2q:
+tt_2l2nu:

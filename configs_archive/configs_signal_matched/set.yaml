@@ -1,0 +1,6 @@
+# Standalone (extends no other set), created 2026-12-09: the gen-matched CSC
+# and DT clusters of the twelve Gen3 signal points in one region with no
+# selection, plus the per-event LLP and cluster counts.  The cluster variable
+# list is configs_src_signal's (CSC Tpeak / Twire families included) plus the
+# two truth-match variables; the clustering is the same as there.
+description: "Gen-matched CSC/DT clusters and per-event LLP and cluster counts, 12 Gen3 signal points, one region, no selection (standalone)"

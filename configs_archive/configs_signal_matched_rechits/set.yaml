@@ -1,0 +1,4 @@
+# Standalone (extends no other set), created 2026-12-10: the muon rechits that
+# carry an LLP's truth match (llpIdx >= 0) in the twelve Gen3 signal points,
+# one region with no selection.  Rechit-level only, so no clustering.
+description: "Gen-matched CSC/DT/RPC rechits (CSC Tpeak/Twire, RPC BX, matched-hit counts), 12 Gen3 signal points, one region, no selection (standalone)"

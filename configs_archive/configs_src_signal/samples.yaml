@@ -1,0 +1,92 @@
+# ── Category 1/6: clusters gen-matched to an LLP ──────────────────
+# The reference signal point of the Gen3 grid.  Named after the *population*
+# rather than the dataset, because the legend of the six-way comparison is a
+# list of cluster sources -- and because the five background sets name theirs
+# the same way (two of them are the same DY dataset under two cuts, which only
+# works with distinct config names).
+#
+# All twelve points of the Gen3 grid: mMed 125 and 1000 x mDark 2, 5, 12 x
+# T 1, 2, all ctau=5 m (the mMed=1000 points since 2026-12-07).
+# They follow the registry's convention: colour encodes mDark, linestyle
+# encodes T and mMed ('-' / '--' for mMed=125 T=1 / 2, ':' / '-.' for
+# mMed=1000), so each mDark group shows how much of the cluster shape is a
+# property of the signal model rather than of the shower.  Add another point
+# the same way (any suep_[mMed<M>_]mDark<M>_temp<T> of ../../datasets.yaml).
+#
+# The labels name only the model point: all twelve are drawn on one canvas
+# next to the background sources, and the 15-entry legend has no room for
+# 'LLP clusters (gen-matched), ' on each line.
+_registry: ../../datasets.yaml
+
+clusters_llp:
+  _from: suep_mDark2_temp1
+  label: '$m_{\mathrm{Med}}$=125, $m_{S}$=2, $T$=1'
+  color: '#5790fc'
+  linestyle: '-'
+  group: signal
+clusters_llp_temp2:
+  _from: suep_mDark2_temp2
+  label: '$m_{\mathrm{Med}}$=125, $m_{S}$=2, $T$=2'
+  color: '#5790fc'
+  linestyle: '--'
+  group: signal
+clusters_llp_mdark5_temp1:
+  _from: suep_mDark5_temp1
+  label: '$m_{\mathrm{Med}}$=125, $m_{S}$=5, $T$=1'
+  color: '#e42536'
+  linestyle: '-'
+  group: signal
+clusters_llp_mdark5_temp2:
+  _from: suep_mDark5_temp2
+  label: '$m_{\mathrm{Med}}$=125, $m_{S}$=5, $T$=2'
+  color: '#e42536'
+  linestyle: '--'
+  group: signal
+clusters_llp_mdark12_temp1:
+  _from: suep_mDark12_temp1
+  label: '$m_{\mathrm{Med}}$=125, $m_{S}$=12, $T$=1'
+  color: '#964a8b'
+  linestyle: '-'
+  group: signal
+clusters_llp_mdark12_temp2:
+  _from: suep_mDark12_temp2
+  label: '$m_{\mathrm{Med}}$=125, $m_{S}$=12, $T$=2'
+  color: '#964a8b'
+  linestyle: '--'
+  group: signal
+clusters_llp_mmed1000_mdark2_temp1:
+  _from: suep_mMed1000_mDark2_temp1
+  label: '$m_{\mathrm{Med}}$=1000, $m_{S}$=2, $T$=1'
+  color: '#5790fc'
+  linestyle: ':'
+  group: signal
+clusters_llp_mmed1000_mdark2_temp2:
+  _from: suep_mMed1000_mDark2_temp2
+  label: '$m_{\mathrm{Med}}$=1000, $m_{S}$=2, $T$=2'
+  color: '#5790fc'
+  linestyle: '-.'
+  group: signal
+clusters_llp_mmed1000_mdark5_temp1:
+  _from: suep_mMed1000_mDark5_temp1
+  label: '$m_{\mathrm{Med}}$=1000, $m_{S}$=5, $T$=1'
+  color: '#e42536'
+  linestyle: ':'
+  group: signal
+clusters_llp_mmed1000_mdark5_temp2:
+  _from: suep_mMed1000_mDark5_temp2
+  label: '$m_{\mathrm{Med}}$=1000, $m_{S}$=5, $T$=2'
+  color: '#e42536'
+  linestyle: '-.'
+  group: signal
+clusters_llp_mmed1000_mdark12_temp1:
+  _from: suep_mMed1000_mDark12_temp1
+  label: '$m_{\mathrm{Med}}$=1000, $m_{S}$=12, $T$=1'
+  color: '#964a8b'
+  linestyle: ':'
+  group: signal
+clusters_llp_mmed1000_mdark12_temp2:
+  _from: suep_mMed1000_mDark12_temp2
+  label: '$m_{\mathrm{Med}}$=1000, $m_{S}$=12, $T$=2'
+  color: '#964a8b'
+  linestyle: '-.'
+  group: signal

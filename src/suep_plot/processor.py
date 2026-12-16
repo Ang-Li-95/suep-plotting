@@ -14,6 +14,7 @@ from __future__ import annotations
 import os
 import pickle
 import time
+from dataclasses import dataclass
 from pathlib import Path
 
 import awkward as ak
@@ -61,6 +62,59 @@ def _write_pickle_atomic(path: Path, payload) -> None:
         raise
 
 
+@dataclass
+class ChunkCounts:
+    """What a chunk had before anything was cut away from it."""
+
+    n_read: int        # events read
+    n_total: int       # after the lumi mask: what nevents and sumw count
+    sumw: float        # genWeight sum of those (0 for data)
+
+
+def select_and_overlay(events, *, is_data, lumi_mask, prefilter, sel_defs,
+                       overlay, sample, filename, entry_start, entry_stop):
+    """The front of the processing, before anything is derived.
+
+    Lumi mask, prefilter, then the ZeroBias overlay -> ``(events, ChunkCounts)``.
+    ``suep-run`` and ``suep-skim`` both go through here, so a cluster ntuple
+    holds exactly the events a direct run would derive from.  *lumi_mask* is a
+    ``keep(run, lumi)`` callable or None; *overlay* an ``overlay.Overlay`` or None.
+    """
+    # Certified lumi sections only, before anything is derived: the
+    # clustering of a rejected event would be wasted work.
+    n_read = len(events)
+    if lumi_mask is not None:
+        events = events[lumi_mask(events.run, events.luminosityBlock)]
+
+    # Every event read (after the lumi mask) counts in sumw, nevents and
+    # the cutflow's 'total', whether or not the prefilter keeps it.
+    n_total = len(events)
+    # In float64: genWeight is float32, and a float32 sum depends on where
+    # the chunks split, so a skim and a direct run would disagree in the
+    # last digits (about 1e-7).
+    sumw = 0.0 if is_data else float(np.sum(np.asarray(events.genWeight,
+                                                        dtype=np.float64)))
+    overlaid = overlay is not None and not is_data
+    # The MC entry number of each event: what its ZeroBias partner follows from.
+    entries = np.arange(entry_start, entry_stop) if overlaid else None
+
+    # The prefilter, before the overlay and the clustering: an event no
+    # histogram can use costs nothing more.
+    if prefilter:
+        keep = prefilter_mask(prefilter, sel_defs, events)
+        events = events[keep]
+        if entries is not None:
+            entries = entries[keep]
+
+    # The muon rechits are rebuilt before anything is derived from them.
+    # The ZeroBias partner of an event follows from its MC entry number,
+    # so the prefilter does not change the pairs.
+    if overlaid:
+        events = overlay.apply(events, sample, filename, entry_start, entry_stop,
+                               entries=entries)
+    return events, ChunkCounts(n_read, n_total, sumw)
+
+
 class SuepProcessor(processor.ProcessorABC):
     """Fill YAML-defined histograms for one sample chunk."""
 
@@ -88,37 +142,19 @@ class SuepProcessor(processor.ProcessorABC):
         is_data = cfg.get("is_data", False)
         group = cfg.get("group", "")
 
-        # Certified lumi sections only, before anything is derived: the
-        # clustering of a rejected event would be wasted work.
-        n_read = len(events)
-        if cfg.get("lumi_mask"):
-            events = events[self._lumi_mask(cfg["lumi_mask"])(
-                events.run, events.luminosityBlock)]
-
-        # Every event read (after the lumi mask) counts in sumw, nevents and
-        # the cutflow's 'total', whether or not the prefilter keeps it.
-        n_total = len(events)
-        sumw = 0.0 if is_data else float(ak.sum(events.genWeight))
+        # A cluster ntuple (suep-skim) is already lumi-masked and overlaid:
+        # only the prefilter is applied again.
+        ntuple = bool(cfg.get("ntuple", False))
         meta = events.metadata
-        overlaid = self.overlay is not None and not is_data
-        # The MC entry number of each event: what its ZeroBias partner follows from.
-        entries = np.arange(meta["entrystart"], meta["entrystop"]) if overlaid else None
-
-        # The prefilter, before the overlay and the clustering: an event no
-        # histogram can use costs nothing more.
-        if self.prefilter:
-            keep = prefilter_mask(self.prefilter, self.sel_defs, events)
-            events = events[keep]
-            if entries is not None:
-                entries = entries[keep]
-
-        # The muon rechits are rebuilt before anything is derived from them.
-        # The ZeroBias partner of an event follows from its MC entry number,
-        # so the prefilter does not change the pairs.
-        if overlaid:
-            events = self.overlay.apply(events, dataset, meta["filename"],
-                                        meta["entrystart"], meta["entrystop"],
-                                        entries=entries)
+        lumi_mask = (self._lumi_mask(cfg["lumi_mask"])
+                     if cfg.get("lumi_mask") and not ntuple else None)
+        events, counts = select_and_overlay(
+            events, is_data=is_data, lumi_mask=lumi_mask,
+            prefilter=self.prefilter, sel_defs=self.sel_defs,
+            overlay=None if ntuple else self.overlay, sample=dataset,
+            filename=meta["filename"], entry_start=meta["entrystart"],
+            entry_stop=meta["entrystop"])
+        n_read, n_total, sumw = counts.n_read, counts.n_total, counts.sumw
 
         events = prepare_events(events, self.derive_fn, self.settings,
                                 self.sel_defs, dataset)
@@ -160,7 +196,7 @@ class SuepProcessor(processor.ProcessorABC):
             total_wtd = float(n_total) if is_data else sumw
             cutflow = {"total": {"raw": int(n_total), "wtd": total_wtd},
                        "prefilter": cutflow.pop("total"), **cutflow}
-        if cfg.get("lumi_mask"):
+        if lumi_mask is not None:
             # what the lumi mask removed: 'read' before it, 'total' after
             cutflow = {"read": {"raw": int(n_read), "wtd": float(n_read)}, **cutflow}
         if "overlay" in events.fields:
@@ -373,10 +409,18 @@ def run_all(
                 continue
         todo.append((name, cfg, files, tree, out_path))
 
-    # The ZeroBias pairs are fixed before anything is processed, by
-    # suep-overlay-plan; every run and array task only reads them.
-    _require_overlay_plans(cs, output_dir, todo)
-    overlay = overlay_for_run(cs, output_dir)
+    # A set reading cluster ntuples (suep-skim) is overlaid already: no
+    # plans, no overlay.  Its files' Counts stand in for what was cut away.
+    reads_ntuples = ntuple_set_errors(cs)
+    ntuple_counts = {}
+    if reads_ntuples:
+        todo, ntuple_counts = _ntuple_inputs(cs, todo)
+        overlay = None
+    else:
+        # The ZeroBias pairs are fixed before anything is processed, by
+        # suep-overlay-plan; every run and array task only reads them.
+        _require_overlay_plans(cs, output_dir, todo)
+        overlay = overlay_for_run(cs, output_dir)
     proc = SuepProcessor(hist_defs, sel_defs, correctors, sample_defs, derive_fn,
                          reweighters, settings, overlay=overlay,
                          prefilter=cs.prefilter)
@@ -399,7 +443,14 @@ def run_all(
 
     for name, cfg, files, tree, out_path in todo:
         t0 = time.time()
-        out = runner({name: files}, proc, treename=tree)
+        if files:
+            out = runner({name: files}, proc, treename=tree)
+        else:            # an ntuple shard where no event passed the skim
+            out = {"histograms": build_histograms(hist_defs, [name]),
+                   "sumw": {name: 0.0}, "nevents": {name: 0},
+                   "cutflow": {name: {"total": {"raw": 0, "wtd": 0.0}}}}
+        if name in ntuple_counts:
+            out = _with_ntuple_counts(out, name, ntuple_counts[name])
         elapsed = time.time() - t0
         nev = out.get("nevents", {}).get(name, 0)
         rate = nev / elapsed if elapsed > 0 else 0
@@ -418,6 +469,84 @@ def run_all(
 
     print(f"Saved sample file(s) to {output_dir}/")
     return output_dir
+
+
+def ntuple_set_errors(cs) -> bool:
+    """Whether *cs* reads cluster ntuples; exits if it does so inconsistently.
+
+    Every sample or none says ``ntuple: true``, and exactly then columns.yaml
+    has ``cached_clusters: true``.
+    """
+    flags = {name: bool(cfg.get("ntuple", False)) for name, cfg in cs.samples.items()}
+    cached = bool(cs.settings is not None and cs.settings.params.get("cached_clusters"))
+    if any(flags.values()) and not all(flags.values()):
+        raise SystemExit("ERROR: some samples are cluster ntuples and some are not: "
+                         f"{[n for n, f in flags.items() if f]} have 'ntuple: true'")
+    reads = any(flags.values())
+    if reads != cached:
+        raise SystemExit(
+            f"ERROR in {cs.config_dir}: samples with 'ntuple: true' and columns.yaml "
+            "'cached_clusters: true' go together"
+            + (" (the samples are ntuples)" if reads else " (no sample is an ntuple)"))
+    return reads
+
+
+def _ntuple_inputs(cs, todo):
+    """Check each ntuple sample against how it was made, read its Counts.
+
+    Returns ``(todo, counts)``: *todo* without the files where nothing passed
+    the skim (they have no events to read), *counts* the summed ``Counts`` per
+    sample plus the skim's prefilter.
+    """
+    from .skim import provenance_errors, read_counts, read_provenance
+
+    errors, kept, counts = [], [], {}
+    for name, cfg, files, tree, out_path in todo:
+        provenance = read_provenance(files[0])
+        errors += provenance_errors(cs, provenance, name)
+        total = {"n_read": 0, "n_total": 0, "sumw": 0.0, "n_kept": 0}
+        with_events = []
+        for path in files:
+            row = read_counts(path)
+            for key in total:
+                total[key] += row[key]
+            if row["n_kept"]:
+                with_events.append(path)
+        lumi_masked = bool(provenance.get("lumi_mask"))
+        counts[name] = {**total, "skim_prefilter": provenance.get("prefilter", ""),
+                        "lumi_masked": lumi_masked, "is_data": cfg.get("is_data", False)}
+        print(f"  {name}: ntuple of {total['n_total']:,} events, {total['n_kept']:,} "
+              f"kept by the skim's prefilter {provenance.get('prefilter')!r}")
+        kept.append((name, cfg, with_events, tree, out_path))
+    if errors:
+        raise SystemExit("ERROR: the cluster ntuples were made with other settings "
+                         "than this set's:\n" + "\n".join(f"  {e}" for e in errors))
+    return kept, counts
+
+
+def _with_ntuple_counts(out: dict, name: str, counts: dict) -> dict:
+    """Normalise an ntuple sample like its direct run: by the input's events.
+
+    ``sumw`` / ``nevents`` / the cutflow's ``total`` become the Counts of the
+    whole input; what the ntuple held is the ``prefilter`` row of a set with a
+    prefilter (the same as a direct run when the two prefilters agree), or a
+    row ``skim_prefilter`` otherwise.
+    """
+    cutflow = dict(out.get("cutflow", {}).get(name, {}))
+    ntuple_rows = cutflow.pop("total", {"raw": 0, "wtd": 0.0})
+    total_wtd = float(counts["n_total"]) if counts["is_data"] else counts["sumw"]
+    rows = {}
+    if counts["lumi_masked"]:
+        rows["read"] = {"raw": counts["n_read"], "wtd": float(counts["n_read"])}
+    rows["total"] = {"raw": counts["n_total"], "wtd": total_wtd}
+    if "prefilter" not in cutflow:
+        rows["skim_prefilter"] = ntuple_rows
+    cutflow.pop("read", None)
+    out = dict(out)
+    out["sumw"] = {name: 0.0 if counts["is_data"] else counts["sumw"]}
+    out["nevents"] = {name: counts["n_total"]}
+    out["cutflow"] = {name: {**rows, **cutflow}}
+    return out
 
 
 def _with_layout(hist_defs: dict, layout: dict) -> dict:

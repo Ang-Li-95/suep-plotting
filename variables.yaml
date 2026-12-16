@@ -38,6 +38,7 @@ csc_cluster_n: {expression: ak.num(events.cscCluster), bins: [6, 0, 6], label: '
 csc_cluster_n_matched: {expression: 'ak.sum(events.cscCluster.matched, axis=1)', bins: [6, -0.5, 5.5], label: '$N_{\mathrm{CSC\ clusters}}$ matched to an LLP', log_y: true}
 csc_cluster_n_rpc_hits: {expression: events.cscCluster.nRPCHits, bins: [50, 0, 100], label: 'CSC cluster $N_{\mathrm{RPC\ hits}}$', log_y: true}
 csc_cluster_n_rpc_hits_bx0: {expression: events.cscCluster.nRPCHitsBx0, bins: [50, 0, 100], label: 'CSC cluster $N_{\mathrm{RPC\ hits}}$ at BX 0', log_y: true}
+csc_cluster_n_empty_layer: {expression: events.cscCluster.nEmptyLayer, bins: [24, -0.5, 23.5], label: 'CSC cluster empty layers between first and last occupied', log_y: true}
 csc_cluster_nlayer: {expression: events.cscCluster.nLayer, bins: [12, 0, 12], label: 'CSC cluster $N_{\mathrm{layers}}$'}
 csc_cluster_nmatchedhits: {expression: events.cscCluster.nMatchedHits, bins: [50, 0, 200], label: 'CSC cluster $N_{\mathrm{hits}}^{\mathrm{LLP-matched}}$', log_y: true}
 csc_cluster_nmatchedllp: {expression: events.cscCluster.nMatchedLLP, bins: [6, 0, 6], label: 'CSC cluster $N_{\mathrm{LLP\ matched}}$', log_y: true}
@@ -57,7 +58,7 @@ csc_cluster_rpc_out_of_time_frac: {expression: events.cscCluster.rpcOutOfTimeFra
 csc_cluster_rpc_time_from_bx: {expression: events.cscCluster.rpcBx * 25, bins: [40, -100, 100], label: 'CSC cluster RPC time from BX [ns]'}
 csc_cluster_size: {expression: events.cscCluster.size, bins: [50, 0, 500], label: 'CSC cluster $N_{\mathrm{hits}}$', log_y: true}
 csc_cluster_station_span: {expression: events.cscCluster.stationSpan, bins: [4, -0.5, 3.5], label: CSC cluster station span (max-min)}
-csc_cluster_time: {expression: events.cscCluster.time, bins: [60, -30, 90], label: 'CSC cluster mean $(t_{\mathrm{peak}}+t_{\mathrm{wire}})/2$ (CMSSW) [ns]', log_y: true}
+csc_cluster_time: {expression: events.cscCluster.time, bins: [60, -30, 90], label: 'CSC cluster mean $(t_{\mathrm{peak}}+t_{\mathrm{wire}})/2$ [ns]', log_y: true}
 csc_cluster_time_spread: {expression: events.cscCluster.timeSpread, bins: [50, 0, 50], label: 'CSC cluster $t_{\mathrm{peak}}$ RMS [ns]', log_y: true}
 csc_cluster_time_range: {expression: events.cscCluster.timeRange, bins: [80, 0, 400], label: 'CSC cluster $t_{\mathrm{peak}}$ max $-$ min [ns]', log_y: true}
 csc_cluster_time_width_90_10: {expression: events.cscCluster.timeWidth90_10, bins: [60, 0, 150], label: 'CSC cluster $t_{\mathrm{peak}}$ 90%$-$10% quantile width [ns]', log_y: true}
@@ -84,6 +85,9 @@ csc_cluster_time_width_75_25_comb: {expression: events.cscCluster.timeWidth75_25
 csc_cluster_oot_hit_frac_comb: {expression: events.cscCluster.ootHitFracComb, bins: [51, 0, 1.02], label: 'CSC cluster out-of-time hit fraction ($|$$(t_{\mathrm{peak}}+t_{\mathrm{wire}})/2$$| > 12.5$ ns)', log_y: true}
 csc_cluster_oot_hit_frac_m5_25_comb: {expression: events.cscCluster.ootHitFracM5To25Comb, bins: [51, 0, 1.02], label: 'CSC cluster out-of-time hit fraction ($(t_{\mathrm{peak}}+t_{\mathrm{wire}})/2$ $\notin [-5, 25]$ ns)', log_y: true}
 csc_cluster_oot_hit_frac_m5_40_comb: {expression: events.cscCluster.ootHitFracM5To40Comb, bins: [51, 0, 1.02], label: 'CSC cluster out-of-time hit fraction ($(t_{\mathrm{peak}}+t_{\mathrm{wire}})/2$ $\notin [-5, 40]$ ns)', log_y: true}
+csc_cluster_valley_depth: {expression: events.cscCluster.valleyDepth, bins: [21, 0, 1.05], label: 'CSC cluster layer-profile valley depth $V$', log_y: true}
+csc_cluster_valley_area: {expression: events.cscCluster.valleyArea, bins: [60, 0, 3], label: 'CSC cluster layer-profile valley area $A$', log_y: true}
+csc_cluster_valley_signif: {expression: events.cscCluster.valleySignif, bins: [40, 0, 10], label: 'CSC cluster layer-profile valley significance $S$', log_y: true}
 csc_cluster_z_spread: {expression: events.cscCluster.zSpread, bins: [40, 0, 250], label: 'CSC cluster $z$ spread [cm]'}
 csc_cluster_zlayer_hits_mean: {expression: events.cscCluster.zLayerHitsMean, bins: [40, 0, 40], label: 'CSC cluster $\langle N_{\mathrm{hits}}/\mathrm{z-layer}\rangle$', log_y: true}
 csc_cluster_zlayer_hits_relrms: {expression: events.cscCluster.zLayerHitsRelRMS, bins: [30, 0, 3], label: 'CSC cluster RMS/mean of $N_{\mathrm{hits}}/\mathrm{z-layer}$'}
@@ -110,6 +114,7 @@ dt_cluster_n: {expression: ak.num(events.dtCluster), bins: [6, 0, 6], label: '$N
 dt_cluster_n_matched: {expression: 'ak.sum(events.dtCluster.matched, axis=1)', bins: [6, -0.5, 5.5], label: '$N_{\mathrm{DT\ clusters}}$ matched to an LLP', log_y: true}
 dt_cluster_n_rpc_hits: {expression: events.dtCluster.nRPCHits, bins: [50, 0, 100], label: 'DT cluster $N_{\mathrm{RPC\ hits}}$', log_y: true}
 dt_cluster_n_rpc_hits_bx0: {expression: events.dtCluster.nRPCHitsBx0, bins: [50, 0, 100], label: 'DT cluster $N_{\mathrm{RPC\ hits}}$ at BX 0', log_y: true}
+dt_cluster_n_empty_layer: {expression: events.dtCluster.nEmptyLayer, bins: [44, -0.5, 43.5], label: 'DT cluster empty layers between first and last occupied', log_y: true}
 dt_cluster_nlayer: {expression: events.dtCluster.nLayer, bins: [60, 0, 60], label: 'DT cluster $N_{\mathrm{layers}}$'}
 dt_cluster_nmatchedhits: {expression: events.dtCluster.nMatchedHits, bins: [50, 0, 200], label: 'DT cluster $N_{\mathrm{hits}}^{\mathrm{LLP-matched}}$', log_y: true}
 dt_cluster_nmatchedllp: {expression: events.dtCluster.nMatchedLLP, bins: [6, 0, 6], label: 'DT cluster $N_{\mathrm{LLP\ matched}}$', log_y: true}
@@ -125,6 +130,9 @@ dt_cluster_rpc_out_of_time_frac: {expression: events.dtCluster.rpcOutOfTimeFrac,
 dt_cluster_rpc_time_from_bx: {expression: events.dtCluster.rpcBx * 25, bins: [40, -100, 100], label: 'DT cluster RPC time from BX [ns]'}
 dt_cluster_size: {expression: events.dtCluster.size, bins: [50, 0, 500], label: 'DT cluster $N_{\mathrm{hits}}$', log_y: true}
 dt_cluster_station_span: {expression: events.dtCluster.stationSpan, bins: [4, -0.5, 3.5], label: DT cluster station span (max-min)}
+dt_cluster_valley_depth: {expression: events.dtCluster.valleyDepth, bins: [21, 0, 1.05], label: 'DT cluster layer-profile valley depth $V$', log_y: true}
+dt_cluster_valley_area: {expression: events.dtCluster.valleyArea, bins: [60, 0, 15], label: 'DT cluster layer-profile valley area $A$', log_y: true}
+dt_cluster_valley_signif: {expression: events.dtCluster.valleySignif, bins: [40, 0, 10], label: 'DT cluster layer-profile valley significance $S$', log_y: true}
 dt_cluster_z_spread: {expression: events.dtCluster.zSpread, bins: [40, 0, 250], label: 'DT cluster $z$ spread [cm]'}
 
 # ── CSC + DT clusters together ────────────────────────────────────────

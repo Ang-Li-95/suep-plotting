@@ -1,0 +1,5 @@
+# A variant of configs_signal_matched: everything is inherited except
+# columns.yaml, the one file that differs.  Created 2026-12-09 to draw the
+# gen-matched clusters of the twelve Gen3 points under CA clustering too.
+extends: ../configs_signal_matched
+description: "configs_signal_matched with Cambridge/Aachen clustering (R = 0.4, min cluster size 10)"

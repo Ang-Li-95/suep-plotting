@@ -62,6 +62,13 @@ def _selected_objects(events, name, selection):
     has no muon to be near, which :func:`_cluster_isolation` turns into the
     "maximally isolated" sentinel.
     """
+    keep = _selection_mask(events, name, selection)
+    return None if keep is None else events[selection.collection][keep]
+
+
+def _selection_mask(events, name, selection):
+    """The per-object mask of a selections.yaml entry (see
+    :func:`_selected_objects`), or None if its collection is absent."""
     collection = selection.collection
     if not collection:
         raise ValueError(
@@ -71,13 +78,62 @@ def _selected_objects(events, name, selection):
         return None
 
     try:
-        keep = compile_expr(selection.expression)(events)
+        return compile_expr(selection.expression)(events)
     except Exception as exc:
         raise ValueError(
             f"selections.yaml: '{name}' failed on collection '{collection}': "
             f"{selection.expression!r}\n  {type(exc).__name__}: {exc}") from exc
 
-    return events[collection][keep]
+
+# The optional selections.yaml entries that pick the rechits the clustering is
+# run on, by the rechit collection each one masks.  An entry left out of a set
+# means "every rechit of that system", so a set without any of them clusters
+# exactly as before.  See docs/derived-columns.md.
+CLUSTER_HIT_SELECTIONS = {"cscRechits": "csc_rechit_forclustering",
+                          "dtRecHits": "dt_rechit_forclustering",
+                          "rpcRecHits": "rpc_rechit_forclustering"}
+
+
+def cluster_hit_selection_errors(selections) -> list[str]:
+    """Problems with the rechit preselection entries of a selections.yaml.
+
+    Each one must mask the collection its name promises, or the mask would be
+    applied to a collection of a different length.
+    """
+    errors = []
+    for coll, name in CLUSTER_HIT_SELECTIONS.items():
+        sel = (selections or {}).get(name)
+        if sel is not None and sel.collection != coll:
+            errors.append(
+                f"selections.yaml: '{name}' selects the rechits the clustering "
+                f"runs on, so it needs 'collection: {coll}' "
+                f"(got {sel.collection!r})")
+    return errors
+
+
+def _clustering_rechits(events, selections):
+    """The rechit collections the clustering runs on, by collection name.
+
+    Each is the full collection, or only the rechits passing its
+    :data:`CLUSTER_HIT_SELECTIONS` entry when the set defines one.  The second
+    return value says whether any entry was defined, i.e. whether the
+    ``*Sel`` LLP fields mean something different from the plain ones.  The
+    third holds each collection's per-rechit mask (None: every rechit), which
+    maps a per-hit result of the clustering back onto the full collection.
+    """
+    errors = cluster_hit_selection_errors(selections)
+    if errors:
+        raise ValueError("\n".join(errors))
+    hits, masks, any_selected = {}, {}, False
+    for coll, name in CLUSTER_HIT_SELECTIONS.items():
+        sel = (selections or {}).get(name)
+        if sel is None:
+            hits[coll], masks[coll] = events[coll], None
+            continue
+        any_selected = True
+        masks[coll] = _selection_mask(events, name, sel)
+        hits[coll] = None if masks[coll] is None else events[coll][masks[coll]]
+    return hits, any_selected, masks
 
 
 def _cluster_isolation(clusters, objects):

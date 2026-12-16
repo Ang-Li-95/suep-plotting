@@ -44,7 +44,7 @@ its default and its validator.
 
 | Parameter | Default | Meaning |
 |---|---|---|
-| `cluster_algorithm` | `dbscan` | `dbscan`, or `ca`: fastjet's Cambridge/Aachen as in CMSSW's `RechitClusterProducer` (each rechit a massless pseudojet at its global position, so the distance is dR in eta-phi) |
+| `cluster_algorithm` | `ca` | `ca`: fastjet's Cambridge/Aachen as in CMSSW's `RechitClusterProducer` (each rechit a massless pseudojet at its global position, so the distance is dR in eta-phi), or `dbscan`. The default was `dbscan` until 2026-12-10; the sets that relied on it now pin `cluster_algorithm: dbscan` |
 | `cluster_eps` | `0.4` | dR radius in eta-phi, all systems: DBSCAN eps, or the CA jet radius R |
 | `cluster_min_samples` | `10` | CSC and DT: the DBSCAN core-point density, or for CA the minimum number of rechits a cluster keeps (CMSSW `nRechitMin`; 50 = standard MDS analysis) |
 | `rpc_min_samples` | `10` | the same for RPC, which is a sparser system; unused outside `rpc_mode: separate` |
@@ -153,6 +153,43 @@ drift apart.
 > the cluster dR only through which jets pass the pT threshold above — which is
 > exactly what the threshold is for, so the `jerc` step runs first.
 
+### Rechit preselection before clustering
+
+The rechits the clustering runs on can be cut before it sees them, again with
+ordinary object selections in `selections.yaml`. The names are fixed (the
+values of `helpers.CLUSTER_HIT_SELECTIONS`), one per rechit collection, and
+each is optional:
+
+```yaml
+csc_rechit_forclustering:        # example cuts, not a recommendation
+  collection: cscRechits
+  expression: "(events.cscRechits.Tpeak > -12.5) & (events.cscRechits.Tpeak < 37.5)"
+
+dt_rechit_forclustering:
+  collection: dtRecHits
+  expression: "abs(events.dtRecHits.Station) > 1"
+
+rpc_rechit_forclustering:
+  collection: rpcRecHits
+  expression: "events.rpcRecHits.Bx == 0"
+```
+
+- A missing entry means every rechit of that system is clustered. A set that
+  defines none of them clusters exactly as before.
+- `collection:` must be the collection the name promises (`cscRechits`,
+  `dtRecHits`, `rpcRecHits`). `suep-config check` / `suep-run` reject anything
+  else before any file is opened.
+- The cut applies to every `rpc_mode`. With `merge`, only the selected RPC
+  rechits are merged into the CSC/DT clustering. With `match`, only they date
+  the finished clusters (`nRPCHits`, `rpcBx*`).
+- Only the *clustering input* changes. `events.cscRechits` etc. keep every
+  rechit, so the rechit histograms, `llp.nHits*`, `clusterHitFrac*` and the
+  `llp_shape` fields still count all of them. When a set defines any of the
+  three entries, the truth steps add `*Sel` twins computed on the selected
+  rechits only (see [`events.llp`](#eventsllp)).
+- `scripts/event_display.py` does **not** apply these cuts yet. With a
+  preselection its clusters can differ from the analysis's.
+
 ### `jet_id`: the ID as a column
 
 2024 NanoAOD no longer stores `Jet_jetId`, so the ID is recomputed from the PF
@@ -189,12 +226,13 @@ empty histograms. Dropping `clusters` saves ~35 % of `derive()` (measured on the
 |---|---|---|
 | `jerc` | — | JEC on `events.Jet` in place, plus JER smearing on MC |
 | `jet_id` | — | `events.Jet.tightId` / `.tightLepVetoId` from the official payload |
-| `clusters` | — | `events.<sys>Cluster` (two systems outside `rpc_mode: separate`) |
+| `clusters` | — | `events.<sys>Cluster` (two systems outside `rpc_mode: separate`), and `clusterIdx` on the rechits |
+| `cluster_fields` | `clusters` (cached) | only with `cached_clusters: true`: recomputes every hit-based field of the stored clusters from their rechits' `clusterIdx`, with the current code (see docs/ntuples.md) |
 | `cluster_isolation` | `clusters` | `drMuon` / `drJet` on the clusters, against the `selections.yaml` prompt objects, plus `events.n_<selection>` per prompt collection |
 | `llp` | — | `events.llp`: kinematics, decay vertex, volume flags |
-| `llp_hits` | `llp` | `llp.nHits{CSC,DT,RPC,RPCBarrel,RPCEndcap,Total}` |
-| `llp_reco` | `clusters`, `llp_hits` | `llp.reco*`, `nRecoCluster*`, `clusterHitFrac*` |
-| `llp_shape` | `llp` | per-LLP rechit spread (`dr*`, `drPair*`) and the rechit-level `matchedLLP` / `drLLP` |
+| `llp_hits` | `llp` | `llp.nHits{CSC,DT,RPC,RPCBarrel,RPCEndcap,Total}` (+ `…Sel` with a rechit preselection) |
+| `llp_reco` | `clusters`, `llp_hits` | `llp.reco*`, `nRecoCluster*`, `clusterHitFrac*` (+ `clusterHitFrac<SYS>Sel`) |
+| `llp_shape` | `llp` | per-LLP rechit spread (`dr*`, `drPair*`; + `…<SYS>Sel`) and the rechit-level `matchedLLP` / `drLLP` |
 
 ---
 
@@ -227,6 +265,15 @@ One entry per generated LLP (`SUEPGenPart.pdgId == 999999`).
   one system, `Total` for the three pooled. The rechit collections themselves
   gain `matchedLLP` (this rechit carries an LLP's `llpIdx`) and `drLLP` (its dR
   to that LLP's rechit centroid within the same system).
+
+- **Preselected twins** — only when the set defines a
+  [rechit preselection](#rechit-preselection-before-clustering): every
+  `nHits<SYS>`, `clusterHitFrac<SYS>` and shape field also exists with a `Sel`
+  suffix (`nHitsCSCSel`, `nHitsTotalSel`, `clusterHitFracCSCSel`, `dr50CSCSel`,
+  `drMaxTotalSel`, …), computed on the rechits that pass the preselection.
+  The plain fields stay over every rechit. So `clusterHitFracCSC` is the
+  preselection and the clustering together, and `clusterHitFracCSCSel` is the
+  clustering alone. The rechit-level `drLLP` is the all-rechit one only.
 
 Background samples without `SUEPGenPart` get an *empty* `llp` collection with the
 same fields, so the same configs evaluate on background.
@@ -282,6 +329,34 @@ clusters 4-vectors; the times are taken from the constituent rechits.
   `layerHitsMean` / `RMS` / `RelRMS`, `maxLayerFrac`) and across stations
   (`nStation`, `stationSpan`, `avgStation`, `maxStationFrac`), plus spatial
   spreads (`etaSpread`, `phiSpread`, `rSpread`, `zSpread`).
+- **Depth profile** (since 2026-12-16) — the hits per physical layer along
+  depth, one chain through the stations (`_flat_depth_key`): CSC 4 × 6 = 24
+  layers, the in-chamber layer read off the rechit z with the plane table
+  `custom/csc_layer_planes.json` (`scripts/make_csc_layer_planes.py`); DT 44
+  layers, superlayer 1-3 × layer 1-4 in MB1-3 and 8 in MB4, which has no
+  superlayer 2. Hits of different chambers at the same (station, layer) add
+  up; the iron between stations is not a layer. Over the layers from the
+  first to the last occupied one, with n_i hits in layer i and N in all:
+  `nEmptyLayer` counts the layers without a hit; with L_i / R_i the running
+  maxima of n from the inside / outside,
+  `valleyDepth` V = max(min(L,R) − n) / max(n),
+  `valleyArea` A = Σ(min(L,R) − n) / N and
+  `valleySignif` S = max((min(L,R) − n) / √min(L,R)). V and A are the
+  `valley(f)` of the normalised profile f = n / N:
+
+  ```python
+  def valley(f):
+      f = np.asarray(f, float); f = f / f.sum()
+      L = np.maximum.accumulate(f)
+      R = np.maximum.accumulate(f[::-1])[::-1]
+      w = np.minimum(L, R) - f
+      return w.max() / f.max(), w.sum()   # (depth V, area A)
+  ```
+
+  S is the same deficit in raw counts over its Poisson error, maximised over
+  the layers. A CSC hit more than 0.8 cm from every plane of its chamber, or
+  of a chamber missing from the table, is left out. RPC clusters
+  (`rpc_mode: separate`) have no depth: −1 / NaN.
 - **Isolation** — `drMuon` / `drJet`: the dR
   from the cluster centroid to the closest such object, or `NO_OBJECT_DR` (999)
   in events that have none — so an isolation cut is a plain `drMuon >= x` with no

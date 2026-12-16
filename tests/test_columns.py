@@ -18,6 +18,11 @@ from suep_plot.configset import load_columns_config  # noqa: E402
 # The settings most tests run on; configure() returns them, nothing installs
 # them, so a test that wants different ones just makes its own.
 DEFAULTS = columns.configure()
+# The RPC merge/match tests place their toy RPC hits at the CSC hits' eta/phi
+# but at an unrelated fixed x/y/z.  DBSCAN (eta-phi) clusters them together,
+# CA (x/y/z direction) does not, so those tests pin DBSCAN: they test the
+# merge/match bookkeeping, not the algorithm.
+DBSCAN_SETTINGS = DEFAULTS.replace(cluster_algorithm="dbscan")
 
 
 @pytest.fixture(autouse=True)
@@ -28,10 +33,16 @@ def _restore_defaults():
     columns.configure()
 
 
+def _default_steps():
+    """Every step but the ones that need cached clusters."""
+    from custom.params import CACHED_ONLY_STEPS
+    return tuple(s for s in columns.STEP_DEPS if s not in CACHED_ONLY_STEPS)
+
+
 def test_defaults():
     params, steps = columns.configure()
     assert params == columns.DEFAULT_PARAMS
-    assert steps == tuple(columns.STEP_DEPS)
+    assert steps == _default_steps()
 
 
 def test_parameters_override_and_reach_the_helpers():
@@ -78,7 +89,7 @@ def test_the_environment_is_ignored(monkeypatch):
         monkeypatch.setenv(env, value)
     params, steps = columns.configure()
     assert params == columns.DEFAULT_PARAMS
-    assert steps == tuple(columns.STEP_DEPS)
+    assert steps == _default_steps()
 
 
 def test_partial_parameters_keep_the_other_defaults():
@@ -667,9 +678,9 @@ def test_merged_cluster_absorbs_the_rpc_hits_and_times_them():
 
     merged = columns._cluster_merged([(csc, "Tpeak", "csc"), (rpc, "Time", "rpc")],
                                      eps=0.4, min_samples=3,
-                                     settings=DEFAULTS)
+                                     settings=DBSCAN_SETTINGS)
     solo = columns._cluster_system(csc, "Tpeak", eps=0.4, min_samples=3,
-                        settings=DEFAULTS)
+                        settings=DBSCAN_SETTINGS)
 
     assert len(merged[0]) == 1
     assert merged[0].size[0] == 10 and merged[0].nRPCHits[0] == 4
@@ -695,7 +706,7 @@ def test_the_bx_carries_the_rpc_timing():
 
     merged = columns._cluster_merged([(csc, "Tpeak", "csc"), (rpc, "Time", "rpc")],
                                      eps=0.4, min_samples=3,
-                                     settings=DEFAULTS)
+                                     settings=DBSCAN_SETTINGS)
 
     assert merged[0].nRPCHits[0] == 4
     assert merged[0].rpcBx[0] == pytest.approx(0.75)
@@ -737,9 +748,9 @@ def test_merging_keeps_the_layer_counts_of_the_two_systems_apart():
 
     merged = columns._cluster_merged([(csc, "Tpeak", "csc"), (rpc, "Time", "rpc")],
                                      eps=0.4, min_samples=3,
-                                     settings=DEFAULTS)
+                                     settings=DBSCAN_SETTINGS)
     solo = columns._cluster_system(csc, "Tpeak", eps=0.4, min_samples=3,
-                        settings=DEFAULTS)
+                        settings=DBSCAN_SETTINGS)
 
     # One CSC layer plus one RPC layer, not one shared layer.
     assert merged[0].nLayer[0] == solo[0].nLayer[0] + 1
@@ -754,9 +765,8 @@ def test_rpc_regions_split_barrel_from_endcap():
     barrel = _rpc_rechits(2, 0.1, 0.0, region=0, times=[1.0, 2.0])
     endcap = _rpc_rechits(3, 2.0, 0.0, region=1, times=[3.0, 4.0, 5.0])
     rpc = ak.concatenate([barrel, endcap], axis=1)
-    events = ak.zip({"rpcRecHits": rpc}, depth_limit=1)
 
-    got_barrel, got_endcap = columns._rpc_regions(events)
+    got_barrel, got_endcap = columns._rpc_regions(rpc)
 
     assert list(ak.num(got_barrel.Eta)) == [2]
     assert list(ak.num(got_endcap.Eta)) == [3]
@@ -931,7 +941,7 @@ def test_ca_with_too_few_hits_returns_all_unclustered():
 def test_cluster_algorithm_must_be_dbscan_or_ca():
     with pytest.raises(ValueError, match="cluster_algorithm"):
         columns.configure({"parameters": {"cluster_algorithm": "kt"}})
-    assert columns.configure()[0]["cluster_algorithm"] == "dbscan"
+    assert columns.configure()[0]["cluster_algorithm"] == "ca"
     assert columns.configure(
         {"parameters": {"cluster_algorithm": "ca"}})[0]["cluster_algorithm"] == "ca"
 
@@ -981,7 +991,7 @@ def test_in_time_rpc_hits_are_counted_on_the_merged_cluster():
 
     merged = columns._cluster_merged([(csc, "Tpeak", "csc"), (rpc, "Time", "rpc")],
                                      eps=0.4, min_samples=3,
-                                     settings=DEFAULTS)
+                                     settings=DBSCAN_SETTINGS)
 
     assert merged[0].nRPCHits[0] == 4
     assert merged[0].nRPCHitsBx0[0] == 3
@@ -1057,7 +1067,7 @@ def test_the_rpc_offset_does_not_depend_on_the_component_order():
 
     def first_chambers(components):
         clusters = columns._cluster_merged(components, eps=0.4, min_samples=3,
-                                     settings=DEFAULTS)
+                                     settings=DBSCAN_SETTINGS)
         return sorted(float(v) for v in ak.flatten(clusters.firstChamber))
 
     csc_first = first_chambers([(csc, "Tpeak", "csc"), (rpc, "Time", "rpc")])
@@ -1065,7 +1075,7 @@ def test_the_rpc_offset_does_not_depend_on_the_component_order():
     assert csc_first == rpc_first
     # ... and it is the CSC code, unshifted, either way.
     solo = columns._cluster_system(csc, "Tpeak", eps=0.4, min_samples=3,
-                        settings=DEFAULTS)
+                        settings=DBSCAN_SETTINGS)
     assert csc_first == [float(solo[0].firstChamber[0])]
 
 
@@ -1082,7 +1092,7 @@ def test_merging_two_non_rpc_systems_is_refused():
 def _matched(csc, rpc, eps=0.4, min_samples=3):
     """CSC clusters of *csc*, annotated with the RPC hits of *rpc*."""
     clusters = columns._cluster_system(csc, "Tpeak", eps=eps, min_samples=min_samples,
-                        settings=DEFAULTS)
+                        settings=DBSCAN_SETTINGS)
     return columns._match_rpc(clusters, rpc, eps, "csc")
 
 
@@ -1100,11 +1110,11 @@ def test_matching_does_not_change_the_clustering():
     rpc = _rpc_rechits(20, eta, phi, region=1, times=[9.0] * 20)
 
     solo = columns._cluster_system(csc, "Tpeak", eps=0.4, min_samples=3,
-                        settings=DEFAULTS)
+                        settings=DBSCAN_SETTINGS)
     matched = _matched(csc, rpc)
     merged = columns._cluster_merged([(csc, "Tpeak", "csc"), (rpc, "Time", "rpc")],
                                      eps=0.4, min_samples=3,
-                                     settings=DEFAULTS)
+                                     settings=DBSCAN_SETTINGS)
     for field in ("size", "eta", "phi", "nLayer", "firstChamber", "time"):
         assert ak.to_list(matched[field]) == ak.to_list(solo[field]), field
     # ... whereas merging absorbs them, so the cluster is a different object.
@@ -1176,3 +1186,120 @@ def test_cluster_direction_is_that_of_the_mean_position():
     out2 = _position(np.zeros(2), np.arctan2(y2, x2), x2, y2, z2)
     assert abs(out2["phi"]) == pytest.approx(np.pi)
     assert out2["phiSpread"] == pytest.approx(np.arctan2(10.0, 500.0))
+
+
+# ── Rechit preselection before clustering ─────────────────────────
+
+def _preselection_events():
+    """One event: a 6-hit CSC shower at Tpeak 5 ns and a 4-hit one at 60 ns."""
+    ak = pytest.importorskip("awkward")
+    hits = [(200.0, 0.0, 700.0, 2, 21)] * 6 + [(0.0, 300.0, -500.0, 1, 11)] * 4
+    csc = _csc_rechits(hits)
+    csc = ak.with_field(csc, [[5.0] * 6 + [60.0] * 4], "Tpeak")
+    return ak.zip({"cscRechits": csc, "dtRecHits": _empty_dt(),
+                   "rpcRecHits": _rpc_rechits(0, 0.0, 0.0, 1, [])},
+                  depth_limit=1)
+
+
+CSC_IN_TIME = Selection(level="object", collection="cscRechits",
+                        expression="abs(events.cscRechits.Tpeak) < 25")
+CLUSTER_SETTINGS = columns.configure(
+    {"parameters": {"cluster_min_samples": 3, "rpc_mode": "match"},
+     "steps": ["clusters"]})
+
+
+@pytest.mark.parametrize("algorithm", ["dbscan", "ca"])
+def test_rechits_failing_the_preselection_are_not_clustered(algorithm):
+    ak = pytest.importorskip("awkward")
+    events = _preselection_events()
+    settings = CLUSTER_SETTINGS.replace(cluster_algorithm=algorithm)
+
+    every = columns.derive(events, settings)
+    kept = columns.derive(events, settings,
+                          {"csc_rechit_forclustering": CSC_IN_TIME})
+
+    assert sorted(ak.to_list(every.cscCluster.size[0])) == [4, 6]
+    assert ak.to_list(kept.cscCluster.size[0]) == [6]
+    # Only the clustering input changes: the rechit collection is untouched.
+    assert ak.to_list(ak.num(kept.cscRechits.Eta)) == [10]
+
+
+def test_a_set_without_a_preselection_clusters_every_rechit():
+    ak = pytest.importorskip("awkward")
+    events = _preselection_events()
+    plain = columns.derive(events, CLUSTER_SETTINGS)
+    other = columns.derive(events, CLUSTER_SETTINGS, {"muon_sel_foriso": MUON_SEL})
+    assert ak.to_list(plain.cscCluster.size) == ak.to_list(other.cscCluster.size)
+
+
+def test_the_preselection_must_mask_its_own_collection():
+    wrong = Selection(level="object", collection="dtRecHits",
+                      expression="events.dtRecHits.Station > 1")
+    errors = columns.validate(CLUSTER_SETTINGS,
+                              {"csc_rechit_forclustering": wrong})
+    assert errors and "collection: cscRechits" in errors[0]
+    with pytest.raises(ValueError, match="csc_rechit_forclustering"):
+        columns.derive(_preselection_events(), CLUSTER_SETTINGS,
+                       {"csc_rechit_forclustering": wrong})
+
+
+def test_the_rpc_preselection_reaches_the_rpc_matching():
+    """rpc_mode: match dates clusters with the preselected RPC hits only."""
+    ak = pytest.importorskip("awkward")
+    events = _preselection_events()
+    csc = events.cscRechits
+    eta, phi = float(csc.Eta[0][0]), float(csc.Phi[0][0])
+    rpc = _rpc_rechits(4, eta, phi, region=1, times=[0.0] * 4)
+    rpc = ak.with_field(rpc, [[0, 0, 1, 2]], "Bx")
+    events = ak.with_field(events, rpc, "rpcRecHits")
+    bx0 = Selection(level="object", collection="rpcRecHits",
+                    expression="events.rpcRecHits.Bx == 0")
+
+    every = columns.derive(events, CLUSTER_SETTINGS)
+    kept = columns.derive(events, CLUSTER_SETTINGS,
+                          {"rpc_rechit_forclustering": bx0})
+
+    big = lambda out: int(ak.argmax(out.cscCluster.size[0]))  # noqa: E731
+    assert every.cscCluster.nRPCHits[0][big(every)] == 4
+    assert kept.cscCluster.nRPCHits[0][big(kept)] == 2
+
+
+def test_empty_llps_carry_the_sel_twins_only_with_a_preselection():
+    ak = pytest.importorskip("awkward")
+    events = _preselection_events()
+    plain = columns._empty_llps(events, DEFAULTS)
+    sel = columns._empty_llps(events, DEFAULTS, with_sel=True)
+    assert "nHitsCSCSel" not in plain.fields
+    for f in ("nHitsCSCSel", "nHitsTotalSel", "clusterHitFracCSCSel",
+              "dr50CSCSel", "drMaxTotalSel"):
+        assert f in sel.fields
+    assert set(plain.fields) < set(sel.fields)
+
+
+def test_sel_twins_count_only_the_preselected_rechits():
+    """nHits*/clusterHitFrac* stay over every rechit; the *Sel twins over the kept ones.
+
+    LLP 7 leaves 6 in-time and 4 late CSC hits.  The in-time cut keeps the 6,
+    which form one cluster: the clustering found all of what it was given
+    (clusterHitFracCSCSel = 1) but 6/10 of the LLP's hits (clusterHitFracCSC).
+    """
+    ak = pytest.importorskip("awkward")
+    events = _preselection_events()
+    csc = ak.with_field(events.cscRechits, [[7] * 10], "llpIdx")
+    dt = ak.with_field(events.dtRecHits, [[]], "llpIdx")
+    events = ak.with_field(ak.with_field(events, csc, "cscRechits"), dt, "dtRecHits")
+    settings = CLUSTER_SETTINGS.replace(match_min_hits=3)
+
+    ctx = _ctx(events, settings, {"csc_rechit_forclustering": CSC_IN_TIME})
+    ctx.has_truth = True
+    ctx.llp = ak.Array([[{"gidx": 7}]])
+    ctx.match_key = ctx.llp.gidx
+    for step in (columns._step_clusters, columns._step_llp_hits,
+                 columns._step_llp_reco):
+        step(ctx)
+
+    llp = ctx.llp[0][0]
+    assert (llp.nHitsCSC, llp.nHitsCSCSel) == (10, 6)
+    assert (llp.nHitsTotal, llp.nHitsTotalSel) == (10, 6)
+    assert llp.clusterHitFracCSC == pytest.approx(0.6)
+    assert llp.clusterHitFracCSCSel == pytest.approx(1.0)

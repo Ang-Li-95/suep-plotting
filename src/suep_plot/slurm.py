@@ -218,6 +218,8 @@ def submit_jobs(
     dry_run: bool = False,
     samples_filter: list[str] | None = None,
     overwrite: bool = False,
+    ntuple_dir: str | None = None,
+    force_skim: bool = False,
 ):
     """Submit Slurm array jobs for parallel processing.
 
@@ -232,6 +234,11 @@ def submit_jobs(
     into shards of that many files and every shard becomes its own array task,
     writing ``<sample>.part<k>.pkl``; ``suep-plot`` sums the parts back into
     one sample at load time.
+
+    With *ntuple_dir* the tasks run ``suep-skim`` instead of ``suep-run``:
+    they write cluster ntuples under *ntuple_dir*, and their pickle is the
+    manifest of what they wrote, so ``suep-status`` works the same.  A skim
+    task keeps an ntuple that already exists unless *force_skim*.
     """
     config_dir = Path(config_dir).resolve()
     output_dir = Path(output_dir).resolve()
@@ -332,6 +339,27 @@ def submit_jobs(
     if account:
         directives.append(f"#SBATCH --account={account}")
 
+    if ntuple_dir is None:
+        command = f"""python -m suep_plot.cli run \\
+    --config-dir "{config_dir}" \\
+    --output-dir "{output_dir}" \\
+    --samples "$SAMPLE" \\
+    --chunk-size {chunk_size} \\
+    --workers {max(workers, 1)} \\
+    --force \\
+    "${{EXTRA[@]}}\""""
+    else:
+        # The ntuple is written to the node's own disk first, then copied.
+        force_line = "    --force \\\n" if force_skim else ""
+        command = f"""export TMPDIR="${{TMPDIR:-/tmp}}"
+python -m suep_plot.cli skim \\
+    --config-dir "{config_dir}" \\
+    --output-dir "{output_dir}" \\
+    --ntuple-dir "{ntuple_dir}" \\
+    --samples "$SAMPLE" \\
+    --chunk-size {chunk_size} \\
+{force_line}    "${{EXTRA[@]}}\""""
+
     script = f"""#!/bin/bash
 {chr(10).join(directives)}
 
@@ -369,14 +397,7 @@ export PYTHONPATH="{repo_root}/src:$PYTHONPATH"
 # would fail with "Operation not permitted".
 export X509_USER_PROXY="${{X509_USER_PROXY:-{proxy_file}}}"
 
-python -m suep_plot.cli run \\
-    --config-dir "{config_dir}" \\
-    --output-dir "{output_dir}" \\
-    --samples "$SAMPLE" \\
-    --chunk-size {chunk_size} \\
-    --workers {max(workers, 1)} \\
-    --force \\
-    "${{EXTRA[@]}}"
+{command}
 
 echo "==> task $TASK done at $(date)"
 """

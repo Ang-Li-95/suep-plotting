@@ -1,0 +1,5 @@
+# ── Rechits gen-matched to an LLP ─────────────────────────────────
+# llpIdx is the SUEPGenPart index of the LLP whose GEANT subtree made the
+# SimHit on this rechit's DetId (LLPMDSRecHitMatcher); -1 = unmatched.
+csc_rechit_matched: {label: gen-matched to an LLP, expression: events.cscRechits.llpIdx >= 0}
+rpc_rechit_matched: {label: gen-matched to an LLP, expression: events.rpcRecHits.llpIdx >= 0}
