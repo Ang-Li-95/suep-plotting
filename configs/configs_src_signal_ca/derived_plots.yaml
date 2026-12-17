@@ -1,13 +1,12 @@
 # ── The RPC-timing profiles ───────────────────────────────────────
 # Mean RPC BX of a cluster against its size: how well the RPC content dates a
-# cluster.  One profile per event region and system, from
-# <region>/<sys>_src/<sys>_cluster_rpc_bx_vs_size (histograms.yaml).
+# cluster.  One profile per trigger region and system, from
+# <region>/<sys>_src/<sys>_cluster_rpc_bx_vs_size (histograms.yaml; no 'all'
+# region since 2026-12-16).
 
 # The axes the _repeat blocks below loop over.
 _axes:
   profiles:
-  - {REG: all, SYS: csc}
-  - {REG: all, SYS: dt}
   - {REG: trig_met, SYS: csc}
   - {REG: trig_met, SYS: dt}
   - {REG: trig_csc, SYS: csc}

@@ -18,6 +18,7 @@ _axes:
   - {NAME: small, CUT: 10}
   - {NAME: medium, CUT: 20}
   - {NAME: large, CUT: 50}
+  - {NAME: Xlarge, CUT: 100}
 
 _repeat:
 - over: systems
@@ -54,7 +55,7 @@ _repeat:
 - over: populations
   defs:
     csc_cluster_n_<POP>_me11lt1_intime:
-      expression: ak.sum(events.csc_cluster_<POP> & events.csc_cluster_not_all_me11 & events.csc_cluster_time_m5_40 & events.csc_cluster_timewidth_25, axis=1)
+      expression: ak.sum(events.csc_cluster_<POP> & events.csc_cluster_not_all_me11 & events.csc_cluster_time_m5_20, axis=1)
       bins: [6, 0, 6]
       label: '$N_{\mathrm{CSC\ clusters}}$, <POPLABEL>, cleaned'
       log_y: true
@@ -69,7 +70,7 @@ _repeat:
 - over: sizes
   defs:
     csc_cluster_n_iso_me11lt1_intime_<NAME>:
-      expression: ak.sum(events.csc_cluster_iso & events.csc_cluster_not_all_me11 & events.csc_cluster_time_m5_40 & events.csc_cluster_timewidth_25 & events.csc_cluster_size_<NAME>, axis=1)
+      expression: ak.sum(events.csc_cluster_iso & events.csc_cluster_not_all_me11 & events.csc_cluster_time_m5_20 & events.csc_cluster_size_<NAME>, axis=1)
       bins: [6, 0, 6]
       label: '$N_{\mathrm{CSC\ clusters}}$, isolated, cleaned, $N_{\mathrm{hits}} \geq <CUT>$'
       log_y: true

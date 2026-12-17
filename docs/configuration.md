@@ -44,6 +44,10 @@ abstract: true                   # bases only: never run on their own
   A file the set *does* have keeps its own meaning: start it with
   `_extends: <parent>` to change only part of the parent's file, or it
   replaces the parent's file entirely (`suep-config check` warns about this).
+  That is also how a variant switches off something its parent has: an
+  `overlay.yaml` with nothing but comments means "no overlay", and a
+  `samples.yaml` without `_extends` replaces the parent's samples (see
+  `configs/configs_src_signal_ca/`).
 - **`description`** -- listed when `-c` names something that is not a set.
 - **`abstract`** -- marks a set that only exists to be extended;
   `suep-run` / `suep-submit` refuse it. No shipped set uses it any more.
@@ -89,11 +93,41 @@ configs_signal_matched        (standalone, 2026-12-09: gen-matched CSC/DT cluste
   └── configs_signal_matched_ca/  set.yaml + columns.yaml (cluster_algorithm: ca)
 ```
 
+The sets still in `configs/` (all of the above are in `configs_archive/`)
+are built around one standard set, the CA background set. Since 2026-12-16
+the two signal sets are its variants rather than standalone copies:
+
+```
+configs_src_bkg_zb_ca/        standalone: SM backgrounds + ZeroBias overlay, CA clustering
+  │                           on preselected CSC rechits, three trigger regions
+  ├── configs_src_signal_nooverlay_ca/
+  │                           its histograms and cuts on the six signal points, no
+  │                           overlay: own samples.yaml, an empty overlay.yaml and
+  │                           selections.yaml (minus overlay_*); the rest inherited
+  ├── configs_src_signal_ca/  gen-matched clusters, twelve signal points: own
+  │                           samples.yaml, an empty overlay.yaml, columns.yaml
+  │                           (+ the truth steps), selections.yaml (+ <sys>_cluster_src,
+  │                           minus overlay_*), and full histograms / variables /
+  │                           derived_plots of its own: the background's regions,
+  │                           prefilter and categories with the gen-match on each,
+  │                           plus the inclusive <sys>_src
+  └── configs_src_bkg_zb_ca_ntuple/   the same, read from the cluster ntuples
+configs_src_signal_ca/ ──── configs_src_signal_ca_ntuple/            (docs/ntuples.md)
+configs_src_signal_nooverlay_ca/ ──── configs_src_signal_nooverlay_ca_ntuple/
+```
+
+A change to the background set's clustering, rechit preselection or cuts
+therefore reaches both signal sets, and their `_ntuple` sets. Its
+`histograms.yaml` (and `variables.yaml`, `derived_plots.yaml`) reaches the
+nooverlay set too, so each signal there is filled exactly like the
+background; `configs_src_signal_ca` keeps its own.  Renaming a selection in
+the background set breaks a signal set that still uses the old name: run
+`suep-config check --static` on all of them after such an edit.
+
 What used to be shared is now repeated, so keep it in step by hand when it
 changes: the clustering parameters (`columns.yaml`), the prompt-object and
-isolation selections (`tests/test_isolation_cuts.py` and
-`test_the_overlaid_sets_share_one_prompt_object_definition` guard the ones
-that are overlaid), and the cluster variable lists of sets that are compared.
+isolation selections, and the cluster variable lists of sets that are
+compared. Nothing checks that these agree.
 Sets with gen-level fills add the four truth steps to `steps:`; a set without
 them does not pay for them, and `events.llp` being absent is what makes a
 stray gen expression fail at startup instead of filling empty.

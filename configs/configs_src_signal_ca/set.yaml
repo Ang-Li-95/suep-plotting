@@ -1,8 +1,17 @@
-# Standalone (extends no other set), created 2026-12-11 by flattening
-# configs_archive/configs_src_signal_ca onto its base
-# configs_archive/configs_src_signal: clusters gen-matched to an LLP, the
-# Gen3 signal points, clustered with Cambridge/Aachen on preselected CSC
-# rechits.  Differs from the DBSCAN set only in columns.yaml
-# (cluster_algorithm: ca) and selections.yaml (csc_rechit_forclustering).
-# Its background partner is configs_src_bkg_zb_ca.
-description: "Cluster sources: clusters gen-matched to an LLP (signal), Cambridge/Aachen clustering (R = 0.4, min cluster size 10) on CSC rechits with -20<Tpeak<40, -50<Tpeak-Twire<25 (standalone)"
+# A variant of configs_src_bkg_zb_ca (since 2026-12-16; before that
+# standalone): clusters gen-matched to an LLP, the Gen3 signal points, with
+# the background set's clustering, rechit preselection and cuts.
+#
+# Inherited from configs_src_bkg_zb_ca: corrections.yaml, reweights.yaml.
+# Its own files:
+#   samples.yaml      the twelve Gen3 signal points
+#   overlay.yaml      empty: no MC cleaning, no ZeroBias overlay
+#   columns.yaml      the background's parameters, plus the four truth steps
+#   selections.yaml   the background's, plus <sys>_cluster_src (the truth
+#                     match), minus overlay_{csc,rpc}_from_{mc,zb}
+#   histograms.yaml, variables.yaml, derived_plots.yaml
+#                     full copies, not inherited: the gen-matched <sys>_src
+#                     population, an 'all' region and the prefilter
+#                     noise_filters are this set's own
+extends: ../configs_src_bkg_zb_ca
+description: "Cluster sources: clusters gen-matched to an LLP (signal), Cambridge/Aachen clustering (R = 0.4, min cluster size 10) on CSC rechits with -20<Tpeak<40, -50<Tpeak-Twire<25 (variant of configs_src_bkg_zb_ca)"
