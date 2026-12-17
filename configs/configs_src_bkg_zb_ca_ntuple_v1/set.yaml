@@ -1,0 +1,11 @@
+# configs_src_bkg_zb_ca_ntuple for the version-1 ntuples (src_bkg_zb_ca_v1,
+# made 2026-12-14/16), since 2026-12-17.  Everything is inherited from
+# configs_src_bkg_zb_ca_ntuple (and through it configs_src_bkg_zb_ca) except:
+#   samples.yaml     the v1 ntuple directories
+#   histograms.yaml  configs_src_bkg_zb_ca's, without the eight depth-profile
+#                    variables, whose fields v1 does not have
+# v1 clusters also carry a stored isolation (drJet, drMuon); the inherited
+# cluster_isolation step remakes it.  The provenance check (clustering
+# parameters, rechit preselection) passes against v1.
+extends: ../configs_src_bkg_zb_ca_ntuple
+description: "configs_src_bkg_zb_ca, read from the version-1 cluster ntuples src_bkg_zb_ca_v1, without the depth-profile variables"

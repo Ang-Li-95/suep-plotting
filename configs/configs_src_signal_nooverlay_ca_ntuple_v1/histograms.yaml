@@ -1,0 +1,3 @@
+# The background's histograms without the depth-profile variables, as
+# configs_src_signal_nooverlay_ca inherits the background's (set.yaml).
+_extends: ../configs_src_bkg_zb_ca_ntuple_v1

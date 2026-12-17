@@ -1,0 +1,10 @@
+# configs_src_signal_ca_ntuple for the version-1 ntuples (src_signal_ca_v1,
+# made 2026-12-14), since 2026-12-17.  Everything is inherited from
+# configs_src_signal_ca_ntuple (and through it configs_src_signal_ca) except:
+#   samples.yaml     the v1 ntuple directories
+#   histograms.yaml  configs_src_signal_ca's, without the eight depth-profile
+#                    variables, whose fields v1 does not have
+# The ntuples were made with prefilter noise_filters; this set's trigger
+# prefilter is applied as it reads them.
+extends: ../configs_src_signal_ca_ntuple
+description: "configs_src_signal_ca, read from the version-1 cluster ntuples src_signal_ca_v1, without the depth-profile variables"

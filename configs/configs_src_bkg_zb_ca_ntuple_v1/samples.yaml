@@ -1,0 +1,26 @@
+# The version-1 cluster ntuples (tag src_bkg_zb_ca_v1), made 2026-12-14/16 by
+# configs_src_bkg_zb_ca as it was then; xs, labels, colours and files_per_job
+# are inherited.
+_extends: ../configs_src_bkg_zb_ca
+qcd_ht100to200: {ntuple: true, files: [root://eos.grid.vbc.ac.at//eos/vbc/experiments/cms/store/user/lian/MDSnano_clusters/src_bkg_zb_ca_v1/qcd_ht100to200]}
+qcd_ht200to400: {ntuple: true, files: [root://eos.grid.vbc.ac.at//eos/vbc/experiments/cms/store/user/lian/MDSnano_clusters/src_bkg_zb_ca_v1/qcd_ht200to400]}
+qcd_ht400to600: {ntuple: true, files: [root://eos.grid.vbc.ac.at//eos/vbc/experiments/cms/store/user/lian/MDSnano_clusters/src_bkg_zb_ca_v1/qcd_ht400to600]}
+qcd_ht600to800: {ntuple: true, files: [root://eos.grid.vbc.ac.at//eos/vbc/experiments/cms/store/user/lian/MDSnano_clusters/src_bkg_zb_ca_v1/qcd_ht600to800]}
+qcd_ht800to1000: {ntuple: true, files: [root://eos.grid.vbc.ac.at//eos/vbc/experiments/cms/store/user/lian/MDSnano_clusters/src_bkg_zb_ca_v1/qcd_ht800to1000]}
+qcd_ht1000to1200: {ntuple: true, files: [root://eos.grid.vbc.ac.at//eos/vbc/experiments/cms/store/user/lian/MDSnano_clusters/src_bkg_zb_ca_v1/qcd_ht1000to1200]}
+qcd_ht1200to1500: {ntuple: true, files: [root://eos.grid.vbc.ac.at//eos/vbc/experiments/cms/store/user/lian/MDSnano_clusters/src_bkg_zb_ca_v1/qcd_ht1200to1500]}
+qcd_ht1500to2000: {ntuple: true, files: [root://eos.grid.vbc.ac.at//eos/vbc/experiments/cms/store/user/lian/MDSnano_clusters/src_bkg_zb_ca_v1/qcd_ht1500to2000]}
+qcd_ht2000: {ntuple: true, files: [root://eos.grid.vbc.ac.at//eos/vbc/experiments/cms/store/user/lian/MDSnano_clusters/src_bkg_zb_ca_v1/qcd_ht2000]}
+wlnu_1j: {ntuple: true, files: [root://eos.grid.vbc.ac.at//eos/vbc/experiments/cms/store/user/lian/MDSnano_clusters/src_bkg_zb_ca_v1/wlnu_1j]}
+wlnu_2j: {ntuple: true, files: [root://eos.grid.vbc.ac.at//eos/vbc/experiments/cms/store/user/lian/MDSnano_clusters/src_bkg_zb_ca_v1/wlnu_2j]}
+wlnu_3j: {ntuple: true, files: [root://eos.grid.vbc.ac.at//eos/vbc/experiments/cms/store/user/lian/MDSnano_clusters/src_bkg_zb_ca_v1/wlnu_3j]}
+wlnu_4j: {ntuple: true, files: [root://eos.grid.vbc.ac.at//eos/vbc/experiments/cms/store/user/lian/MDSnano_clusters/src_bkg_zb_ca_v1/wlnu_4j]}
+zvv_ht100to200: {ntuple: true, files: [root://eos.grid.vbc.ac.at//eos/vbc/experiments/cms/store/user/lian/MDSnano_clusters/src_bkg_zb_ca_v1/zvv_ht100to200]}
+zvv_ht200to400: {ntuple: true, files: [root://eos.grid.vbc.ac.at//eos/vbc/experiments/cms/store/user/lian/MDSnano_clusters/src_bkg_zb_ca_v1/zvv_ht200to400]}
+zvv_ht400to800: {ntuple: true, files: [root://eos.grid.vbc.ac.at//eos/vbc/experiments/cms/store/user/lian/MDSnano_clusters/src_bkg_zb_ca_v1/zvv_ht400to800]}
+zvv_ht800to1500: {ntuple: true, files: [root://eos.grid.vbc.ac.at//eos/vbc/experiments/cms/store/user/lian/MDSnano_clusters/src_bkg_zb_ca_v1/zvv_ht800to1500]}
+zvv_ht1500to2500: {ntuple: true, files: [root://eos.grid.vbc.ac.at//eos/vbc/experiments/cms/store/user/lian/MDSnano_clusters/src_bkg_zb_ca_v1/zvv_ht1500to2500]}
+zvv_ht2500: {ntuple: true, files: [root://eos.grid.vbc.ac.at//eos/vbc/experiments/cms/store/user/lian/MDSnano_clusters/src_bkg_zb_ca_v1/zvv_ht2500]}
+tt_4q: {ntuple: true, files: [root://eos.grid.vbc.ac.at//eos/vbc/experiments/cms/store/user/lian/MDSnano_clusters/src_bkg_zb_ca_v1/tt_4q]}
+tt_lnu2q: {ntuple: true, files: [root://eos.grid.vbc.ac.at//eos/vbc/experiments/cms/store/user/lian/MDSnano_clusters/src_bkg_zb_ca_v1/tt_lnu2q]}
+tt_2l2nu: {ntuple: true, files: [root://eos.grid.vbc.ac.at//eos/vbc/experiments/cms/store/user/lian/MDSnano_clusters/src_bkg_zb_ca_v1/tt_2l2nu]}

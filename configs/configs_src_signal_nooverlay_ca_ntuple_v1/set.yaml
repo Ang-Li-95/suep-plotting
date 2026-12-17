@@ -1,0 +1,9 @@
+# configs_src_signal_nooverlay_ca_ntuple for the version-1 ntuples
+# (src_signal_ca_v1, made 2026-12-14), since 2026-12-17.  Everything is
+# inherited from configs_src_signal_nooverlay_ca_ntuple except:
+#   samples.yaml     the v1 ntuple directories
+#   histograms.yaml  configs_src_bkg_zb_ca_ntuple_v1's (the background's
+#                    histograms without the depth-profile variables), as
+#                    configs_src_signal_nooverlay_ca has the background's
+extends: ../configs_src_signal_nooverlay_ca_ntuple
+description: "configs_src_signal_nooverlay_ca, read from the version-1 cluster ntuples src_signal_ca_v1, without the depth-profile variables"
