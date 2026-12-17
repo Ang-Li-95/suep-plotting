@@ -256,7 +256,7 @@ events. The commands are the same as for any set, but:
 ## 8b. Cluster ntuples (`suep-skim`, `configs/*_ntuple`)
 
 Use these to try cluster cuts without clustering again; the details are in `docs/ntuples.md`.
-- Skim with the set that *clusters*: `suep-submit --skim --ntuple-dir <eos dir>/<tag> -c configs/<set> -o <run>`. A background skim needs the overlay plans in `<run>/overlay`. Ntuples already on EOS are kept. To remake them, add `--force` (plus `--overwrite` for a used `-o`).
+- Skim with a skim set, `configs_skim_src_bkg_zb_ca` or `configs_skim_src_signal_ca` (only samples, overlay, prefilter, rechit preselection and clustering; no histograms, no cluster cuts, no `cluster_isolation`; standalone, so never edit one for an existing tag): `suep-submit --skim --ntuple-dir <eos dir>/<tag> -c configs/configs_skim_<...> -o <run>`. A background skim needs the overlay plans in `<run>/overlay`. Ntuples already on EOS are kept. To remake them, add `--force` (plus `--overwrite` for a used `-o`).
 - Fill with `configs/<set>_ntuple` (`ntuple: true` samples, `cached_clusters: true`). Edit cuts by copying `selections.yaml` / `histograms.yaml` into the `_ntuple` set.
 - The run stops if the clustering parameters or `*_rechit_forclustering` differ from the ntuple's provenance. Changing either needs a new skim under a new tag.
 - A cluster field added to `custom/clustering.py` after the skim needs no new skim if the ntuple is version 2 (rechits carry `clusterIdx`): add `cluster_fields` to the `_ntuple` set's `steps:`. It rebuilds every hit-based cluster field, at about a third of the cost of clustering. It is off by default (the user's choice, 2026-12-16).
@@ -319,8 +319,8 @@ It submits `configs_mds`, `configs_mds_minpts50` and `configs_mds_signal`.
 ## Deep dives (read only when needed)
 
 - `docs/running.md`: every option, the run directory layout,
-  troubleshooting, and how to check a framework change (tests via `srun`,
-  `scripts/smoke_test.sh`, `scripts/dump_config.py`).
+  troubleshooting, and how to check a framework change
+  (`scripts/smoke_test.sh`, `scripts/dump_config.py`).
 - `docs/configuration.md`: every YAML file and directive.
 - `docs/derived-columns.md`: `custom/`, with the collections, parameters and
   steps.

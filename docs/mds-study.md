@@ -87,9 +87,7 @@ ones, since the barrel RPC layers sit inside the DT stations;
 > and on ZeroBias 2024C -- while `Bx` spans −3..4. The RPC time estimate is
 > `rpcBx * 25` ns, the variable `<sys>_cluster_rpc_time_from_bx`. If a
 > production ever fills `rpcRecHits_Time`, add the fields back in
-> `custom/clustering.py:_rpc_time`;
-> `test_no_cluster_field_is_derived_from_the_rpc_rechit_time` is the reminder
-> that they are gone on purpose.
+> `custom/clustering.py:_rpc_time`; they were removed on purpose, not lost.
 
 The two `rpcmerge` sets extend `configs_mds_signal` / `configs_mds_data` and
 change only `rpc_mode` and, for the signal, the "reconstructable" hit counts:

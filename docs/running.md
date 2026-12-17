@@ -251,14 +251,12 @@ overlay run: [overlay.md](overlay.md#checking-an-overlay).
 ## Checking a change to the framework
 
 ```bash
-srun --partition=c --qos=short --time=00:30:00 --mem=8000 --cpus-per-task=4 \
-     bash -c 'eval "$(conda shell.bash hook)" && conda activate rootmds && python -m pytest -q'
 bash scripts/smoke_test.sh                     # one file, run -> pickle -> plot, ~1 min
 python scripts/dump_config.py configs/*/ -o <dir>     # expanded configs; diff before/after
 ```
 
-- The tests need no input files; run them on a compute node (the login node is
-  an order of magnitude slower).
+- There is no test suite: the pytest suite was retired to `tests_archive/` on
+  2026-12-16 and is neither run nor kept up to date.
 - `smoke_test.sh` writes into a fresh directory under `$SCRATCHDIR` (or the one
   you name, if it is new or empty) and never deletes anything.
 - An empty `dump_config.py` diff proves a config-layer change kept every

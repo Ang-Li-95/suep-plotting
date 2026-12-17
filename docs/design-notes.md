@@ -174,9 +174,10 @@ Running it and checking a run: [overlay.md](overlay.md).
   without a second run (`configs_noise_cleaning`).
 - **The propagation is a port, not a rewrite.** `propagation.bend_dphi` keeps
   the DY noise study's arithmetic in its order and dtypes (float32
-  kinematics, integer charge), and `tests/test_propagation.py` pins it bit for
-  bit against the study's `bend_dphi_z`. The cleaning was validated against
-  the study's numbers; a tidier expression could move a hit across dR 0.4.
+  kinematics, integer charge), and was checked bit for bit against the
+  study's `bend_dphi_z` (`tests_archive/test_propagation.py`, no longer
+  run). The cleaning was validated against the study's numbers; a tidier
+  expression could move a hit across dR 0.4.
 - **One numpy pass per chunk.** The study loops over events with
   (hits x particles) matrices; `_min_over_pairs` builds every pair of the
   chunk with `ak.cartesian` and flattens them, so the per-pair formula runs

@@ -145,9 +145,8 @@ fails at validation rather than plotting zeros.)
 Every study defines the same pair in its `selections.yaml`, so
 retuning it there moves them all; a set can still override it for itself.
 `configs_mds`, `configs_mds_signal` and `configs_mds_data` are overlaid on one
-canvas, so they must keep one definition —
-`test_the_overlaid_sets_share_one_prompt_object_definition` fails if they
-drift apart.
+canvas, so they must keep one definition; nothing checks that, so change
+them together.
 
 > JEC/JER rescale pT and mass but leave eta/phi untouched, so corrections reach
 > the cluster dR only through which jets pass the pT threshold above — which is
