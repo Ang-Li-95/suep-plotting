@@ -1,4 +1,4 @@
-# The same signal ntuples as configs_src_signal_ca_ntuple (made by configs_src_signal_ca
+# The same signal ntuples as configs_src_signal_ca_ntuple (made by configs_skim_src_signal_ca
 # with the looser prefilter noise_filters; this set's trigger prefilter is applied on
 # reading).  The ntuple directories carry configs_src_signal_ca's sample names.
 _extends: ../configs_src_signal_nooverlay_ca

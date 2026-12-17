@@ -1,0 +1,16 @@
+# Only the selections the skim applies; the expressions are
+# configs_src_bkg_zb_ca's (2026-12-16).  No cluster selection.
+
+# ── The event prefilter (histograms.yaml) ─────────────────────────
+noise_filters:
+  label: noise filters
+  expression: >-
+    events.Flag.goodVertices & events.Flag.globalSuperTightHalo2016Filter & events.Flag.EcalDeadCellTriggerPrimitiveFilter & events.Flag.BadPFMuonFilter & events.Flag.BadPFMuonDzFilter & events.Flag.hfNoisyHitsFilter & events.Flag.eeBadScFilter & events.Flag.ecalBadCalibFilter
+
+# ── CSC rechit preselection before clustering ─────────────────────
+# Only the CSC rechits passing this are clustered; the ntuple keeps every
+# rechit, and the llp *Sel fields count the selected ones.  See
+# docs/derived-columns.md, "Rechit preselection before clustering".
+csc_rechit_forclustering:
+  collection: cscRechits
+  expression: "(events.cscRechits.Tpeak > -20) & (events.cscRechits.Tpeak < 40) & ((events.cscRechits.Tpeak - events.cscRechits.Twire) > -50) & ((events.cscRechits.Tpeak - events.cscRechits.Twire) < 25)"

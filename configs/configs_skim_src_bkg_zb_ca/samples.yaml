@@ -1,0 +1,26 @@
+# The 22 SM background datasets, verbatim from the registry.  The ntuple
+# directories carry these names (<ntuple-dir>/<sample>/).
+_registry: ../../datasets.yaml
+
+qcd_ht100to200:
+qcd_ht200to400:
+qcd_ht400to600:
+qcd_ht600to800:
+qcd_ht800to1000:
+qcd_ht1000to1200:
+qcd_ht1200to1500:
+qcd_ht1500to2000:
+qcd_ht2000:
+wlnu_1j:
+wlnu_2j:
+wlnu_3j:
+wlnu_4j:
+zvv_ht100to200:
+zvv_ht200to400:
+zvv_ht400to800:
+zvv_ht800to1500:
+zvv_ht1500to2500:
+zvv_ht2500:
+tt_4q:
+tt_lnu2q:
+tt_2l2nu:

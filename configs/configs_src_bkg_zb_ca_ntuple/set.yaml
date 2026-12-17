@@ -1,7 +1,7 @@
-# Reads the cluster ntuples of configs_src_bkg_zb_ca (suep-skim, docs/ntuples.md) instead of
+# Reads the cluster ntuples (suep-skim, docs/ntuples.md) instead of
 # the MDSNano: everything is inherited from configs_src_bkg_zb_ca except samples.yaml (the
-# ntuple files) and columns.yaml (cached_clusters: true, only the isolation
-# is redone).  The lumi mask, ZeroBias overlay, JEC and clustering are those
+# ntuple files) and columns.yaml (cached_clusters: true; the isolation is
+# computed here).  The lumi mask, ZeroBias overlay, JEC and clustering are those
 # stored in the ntuple; a run stops if this set's clustering parameters or
 # rechit preselection differ from the ones the ntuple was made with.
 #

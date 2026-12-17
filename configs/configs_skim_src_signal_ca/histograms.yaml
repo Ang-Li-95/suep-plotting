@@ -1,0 +1,3 @@
+# No histograms: a skim fills nothing.  Only events passing every noise
+# filter are kept; the ntuple's Counts tree still counts every event read.
+prefilter: noise_filters

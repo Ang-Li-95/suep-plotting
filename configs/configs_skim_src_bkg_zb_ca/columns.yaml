@@ -1,0 +1,20 @@
+# ── derive() of the skim ──────────────────────────────────────────
+# The parameters are configs_src_bkg_zb_ca's (2026-12-16); a reading set
+# whose parameters differ is stopped by the ntuple's provenance check.
+parameters:
+  # Cambridge/Aachen (fastjet): cluster_eps is the CA radius R and
+  # cluster_min_samples the minimum number of rechits a cluster keeps.
+  cluster_algorithm: ca
+  cluster_eps: 0.4
+  cluster_min_samples: 10
+  match_min_hits: 10
+  jerc: true  # JEC on events.Jet; JER smearing on MC
+  # The RPC rechits are attached to the finished CSC and DT clusters, not
+  # clustered on their own (no events.rpcCluster).
+  rpc_mode: match
+
+# jerc and jet_id change the stored jets (corrected pt, tightId /
+# tightLepVetoId); clusters builds cscCluster / dtCluster and the rechits'
+# clusterIdx.  No cluster_isolation: every reading set runs it with its own
+# muon_sel_foriso / jet_sel_foriso.
+steps: [jerc, jet_id, clusters]

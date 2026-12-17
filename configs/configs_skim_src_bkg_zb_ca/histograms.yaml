@@ -1,0 +1,4 @@
+# No histograms: a skim fills nothing.  Only events passing one of the three
+# triggers and every noise filter are kept (~7.5% of the background events);
+# the ntuple's Counts tree still counts every event read.
+prefilter: "(trig_met | trig_csc | trig_dt) & noise_filters"

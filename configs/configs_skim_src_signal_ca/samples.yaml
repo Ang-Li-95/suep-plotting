@@ -1,0 +1,18 @@
+# The twelve Gen3 signal points (mMed 125 and 1000 x mDark 2, 5, 12 x T 1, 2,
+# ctau = 5 m).  The names are configs_src_signal_ca's, because the ntuple
+# directories carry them (<ntuple-dir>/<sample>/) and the _ntuple sets point
+# at those directories.
+_registry: ../../datasets.yaml
+
+clusters_llp: {_from: suep_mDark2_temp1}
+clusters_llp_temp2: {_from: suep_mDark2_temp2}
+clusters_llp_mdark5_temp1: {_from: suep_mDark5_temp1}
+clusters_llp_mdark5_temp2: {_from: suep_mDark5_temp2}
+clusters_llp_mdark12_temp1: {_from: suep_mDark12_temp1}
+clusters_llp_mdark12_temp2: {_from: suep_mDark12_temp2}
+clusters_llp_mmed1000_mdark2_temp1: {_from: suep_mMed1000_mDark2_temp1}
+clusters_llp_mmed1000_mdark2_temp2: {_from: suep_mMed1000_mDark2_temp2}
+clusters_llp_mmed1000_mdark5_temp1: {_from: suep_mMed1000_mDark5_temp1}
+clusters_llp_mmed1000_mdark5_temp2: {_from: suep_mMed1000_mDark5_temp2}
+clusters_llp_mmed1000_mdark12_temp1: {_from: suep_mMed1000_mDark12_temp1}
+clusters_llp_mmed1000_mdark12_temp2: {_from: suep_mMed1000_mDark12_temp2}

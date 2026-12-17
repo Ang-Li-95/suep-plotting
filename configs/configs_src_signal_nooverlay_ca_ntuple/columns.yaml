@@ -1,6 +1,6 @@
 # The parameters are configs_src_signal_nooverlay_ca's (inherited): they must stay equal to the ones
 # the ntuple was made with, which the run checks.  cached_clusters takes the
-# clusters from the events; only cluster_isolation runs again, on the stored
+# clusters from the events; only cluster_isolation runs (the skim does not), on the stored
 # (already JEC-corrected) jets and muons, so muon_sel_foriso / jet_sel_foriso
 # can be changed without re-clustering.
 _extends: ../configs_src_signal_nooverlay_ca

@@ -14,9 +14,16 @@ MDSNano ──suep-skim──> cluster ntuple (EOS) ──suep-run -c configs/<s
           overlay, derive()                    histograms
 ```
 
-1. **Skim** with the set that clusters, for example `configs_src_bkg_zb_ca`:
+1. **Skim** with a skim set, `configs_skim_src_bkg_zb_ca` or
+   `configs_skim_src_signal_ca`. A skim set holds only what decides what goes
+   into the ntuples: the samples, the overlay, the prefilter and its
+   selections, the rechit preselection, and the `columns.yaml` parameters and
+   steps. It has no histograms and no cluster selections, so it reads as the
+   list of what the ntuples have applied. It extends no other set, so editing
+   an analysis set cannot change a skim; do not edit it for a tag that
+   exists.
    ```bash
-   suep-submit --skim -c configs/configs_src_bkg_zb_ca \
+   suep-submit --skim -c configs/configs_skim_src_bkg_zb_ca \
        -o /groups/hephy/cms/ang.li/suep_output/skim_src_bkg_zb_ca_v2 \
        --ntuple-dir root://eos.grid.vbc.ac.at//eos/vbc/experiments/cms/store/user/lian/MDSnano_clusters/src_bkg_zb_ca_v2 \
        --files-per-job 50 --time 08:00:00 --mem 16000 --dry-run
@@ -45,23 +52,32 @@ For a one-file check:
 
 | set | reads | made by |
 |---|---|---|
-| `configs_src_bkg_zb_ca_ntuple` | `MDSnano_clusters/src_bkg_zb_ca_v2/<sample>` | `configs_src_bkg_zb_ca` |
-| `configs_src_signal_ca_ntuple` | `MDSnano_clusters/src_signal_ca_v2/<sample>` | `configs_src_signal_ca` |
-| `configs_src_signal_nooverlay_ca_ntuple` | the same signal ntuples | `configs_src_signal_ca` |
+| `configs_src_bkg_zb_ca_ntuple` | `MDSnano_clusters/src_bkg_zb_ca_v2/<sample>` | `configs_skim_src_bkg_zb_ca` |
+| `configs_src_signal_ca_ntuple` | `MDSnano_clusters/src_signal_ca_v2/<sample>` | `configs_skim_src_signal_ca` |
+| `configs_src_signal_nooverlay_ca_ntuple` | the same signal ntuples | `configs_skim_src_signal_ca` |
 
-The version-1 ntuples (`src_bkg_zb_ca_v1`, `src_signal_ca_v1`, made 2026-12-14/16)
-have no rechit `clusterIdx` and none of the depth-profile fields; the sets
-read the version-2 ones (submitted 2026-12-16).
+The version-1 ntuples (`src_bkg_zb_ca_v1`, `src_signal_ca_v1`, made 2026-12-14/16
+with the analysis sets `configs_src_bkg_zb_ca` / `configs_src_signal_ca`)
+have no rechit `clusterIdx` and none of the depth-profile fields, and their
+clusters carry an isolation (`drJet`, `drMuon`) that every read remakes; the
+sets read the version-2 ones (submitted 2026-12-16), whose skim does not run
+`cluster_isolation`.
 
-Each set has `set.yaml` (`extends:` the set that made the ntuple), its own
+Each set has `set.yaml` (`extends:` the analysis set whose cuts it uses), its own
 `samples.yaml` (`ntuple: true` and the ntuple directory per sample), and its own
 `columns.yaml` (`cached_clusters: true`, `steps: [cluster_isolation]`).
 Everything else is inherited. **To try other cluster cuts, copy
 `selections.yaml` and/or `histograms.yaml` into the `_ntuple` set and edit
 them there.**
 
-One signal skim serves both signal sets. It is made by `configs_src_signal_ca`,
+One signal skim serves both signal sets. It is made by `configs_skim_src_signal_ca`,
 which runs the truth steps and has the looser prefilter (`noise_filters`).
+Both signal reading sets apply the background's trigger prefilter
+(`(trig_met | trig_csc | trig_dt) & noise_filters`) as they read: the
+nooverlay set always did, `configs_src_signal_ca` since 2026-12-16.
+The background skim set also keeps `muon_sel_foriso` / `jet_sel_foriso`:
+the overlay's DataClean removes the ZeroBias rechits near the ZeroBias
+event's jets and muons passing them.
 The nooverlay set applies its own trigger prefilter when it reads.
 
 ## What a reading set may change, and what it may not
@@ -69,8 +85,9 @@ The nooverlay set applies its own trigger prefilter when it reads.
 - **Free to change:** every selection and histogram on clusters, jets, muons,
   rechits, `llp`, ...; the prefilter, as long as it is the same as or
   tighter than the skim's (the run prints the skim's); and the isolation
-  objects `muon_sel_foriso` / `jet_sel_foriso`. `cluster_isolation` reruns,
-  on the stored, already corrected jets.
+  objects `muon_sel_foriso` / `jet_sel_foriso`. `cluster_isolation` runs at
+  read time, on the stored, already corrected jets: a version-2 ntuple
+  stores no isolation.
 - **Fixed by the ntuple:** the clustering (`columns.yaml` parameters), the
   rechit preselection (`*_rechit_forclustering`), the ZeroBias pairing and
   DataClean, JEC/JER, and the LLP truth fields. The run reads each ntuple's

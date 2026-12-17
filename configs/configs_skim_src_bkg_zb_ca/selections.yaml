@@ -1,0 +1,32 @@
+# Only the selections the skim applies; the expressions are
+# configs_src_bkg_zb_ca's (2026-12-16).  No cluster selection.
+
+# ── The event prefilter (histograms.yaml) ─────────────────────────
+trig_met:
+  label: HLT PFMETNoMu120/130/140
+  expression: events.HLT.PFMETNoMu120_PFMHTNoMu120_IDTight | events.HLT.PFMETNoMu130_PFMHTNoMu130_IDTight | events.HLT.PFMETNoMu140_PFMHTNoMu140_IDTight
+trig_dt: {label: HLT_L1MET_DTCluster50, expression: events.HLT.L1MET_DTCluster50}
+trig_csc: {label: HLT_CscCluster_Loose, expression: events.HLT.CscCluster_Loose}
+noise_filters:
+  label: noise filters
+  expression: >-
+    events.Flag.goodVertices & events.Flag.globalSuperTightHalo2016Filter & events.Flag.EcalDeadCellTriggerPrimitiveFilter & events.Flag.BadPFMuonFilter & events.Flag.BadPFMuonDzFilter & events.Flag.hfNoisyHitsFilter & events.Flag.eeBadScFilter & events.Flag.ecalBadCalibFilter
+
+# ── CSC rechit preselection before clustering ─────────────────────
+# Only the CSC rechits passing this are clustered; the ntuple keeps every
+# rechit.  See docs/derived-columns.md, "Rechit preselection before clustering".
+csc_rechit_forclustering:
+  collection: cscRechits
+  expression: "(events.cscRechits.Tpeak > -20) & (events.cscRechits.Tpeak < 40) & ((events.cscRechits.Tpeak - events.cscRechits.Twire) > -50) & ((events.cscRechits.Tpeak - events.cscRechits.Twire) < 25)"
+
+# ── The overlay's ZeroBias data cleaning (overlay.yaml data_clean) ─
+# The ZeroBias rechits within dR 0.4 of the ZeroBias event's own jets and
+# muons passing these are dropped.  The names are fixed
+# (overlay.DATA_CLEAN_SELECTIONS); a reading set's cluster isolation uses its
+# own definitions of the same names.
+muon_sel_foriso:
+  collection: Muon
+  expression: (events.Muon.pt > 10) & (abs(events.Muon.eta) < 2.4) & events.Muon.looseId
+jet_sel_foriso:
+  collection: Jet
+  expression: (events.Jet.pt > 20) & (abs(events.Jet.eta) < 2.4) & (events.Jet.neHEF < 0.8) & (events.Jet.chHEF > 0.1) & events.Jet.tightLepVetoId

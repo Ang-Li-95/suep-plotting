@@ -192,7 +192,7 @@ suep-plotting/
 ├── scripts/              # comparison plots, event display, dump_config, smoke test
 ├── studies/              # written-up one-off studies (own READMEs)
 ├── docs/                 # the reference documentation
-├── tests/                # pytest, no input files needed
+├── tests_archive/        # the retired pytest suite (dropped 2026-12-16), not run
 ├── environment.yml       # the conda environment
 └── reproduce.sh          # submits the MDS study runs
 ```
@@ -200,8 +200,6 @@ suep-plotting/
 ## Developing
 
 ```bash
-srun --partition=c --qos=short --time=00:30:00 --mem=8000 --cpus-per-task=4 \
-     bash -c 'eval "$(conda shell.bash hook)" && conda activate rootmds && python -m pytest -q'
 bash scripts/smoke_test.sh                       # run -> pickle -> plot on one file
 python scripts/dump_config.py configs/*/ -o <dir>   # expanded configs, to diff before/after
 ```

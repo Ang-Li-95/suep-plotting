@@ -1,4 +1,4 @@
-# The cluster ntuples of configs_src_signal_ca (tag src_signal_ca_v2).
+# The cluster ntuples made by configs_skim_src_signal_ca (tag src_signal_ca_v2).
 _extends: ../configs_src_signal_ca
 clusters_llp: {ntuple: true, files: [root://eos.grid.vbc.ac.at//eos/vbc/experiments/cms/store/user/lian/MDSnano_clusters/src_signal_ca_v2/clusters_llp]}
 clusters_llp_temp2: {ntuple: true, files: [root://eos.grid.vbc.ac.at//eos/vbc/experiments/cms/store/user/lian/MDSnano_clusters/src_signal_ca_v2/clusters_llp_temp2]}

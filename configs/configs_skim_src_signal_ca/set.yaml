@@ -1,0 +1,29 @@
+# The skim set of the signal cluster ntuples (suep-skim, docs/ntuples.md):
+# it holds only what decides what goes into them, so it can be read as the
+# list of what the ntuples have applied.
+#
+#   samples.yaml     the twelve Gen3 signal points
+#   histograms.yaml  only the event prefilter: the noise filters
+#   selections.yaml  the noise filters and the CSC rechit preselection before
+#                    clustering
+#   columns.yaml     JEC, jet ID, the Cambridge/Aachen clustering and the
+#                    truth steps (events.llp, cluster.matched)
+# No overlay.yaml: the signal is read as simulated.
+#
+# No cluster selection is applied: every cluster is stored, and every rechit
+# (with clusterIdx, -1 when it is in no cluster).  The cluster isolation is
+# not run here; the reading set computes it from its own muon/jet selections.
+# The noise filters are the loosest prefilter of the sets that read these
+# ntuples: configs_src_signal_nooverlay_ca_ntuple applies its trigger
+# prefilter when reading.
+#
+# Standalone on purpose: editing configs_src_signal_ca or
+# configs_src_bkg_zb_ca cannot change a skim.  Do not edit this set for a tag
+# that exists: skim with other settings under a new tag.  A reading set stops
+# if its clustering parameters or rechit preselection differ from the ones
+# recorded in the ntuple; its prefilter must be this one or tighter (not
+# checked).
+#
+# Tags made with it: src_signal_ca_v2 (2026-12-16).  v1 was made with
+# configs_src_signal_ca itself, with the same settings.
+description: "Skim only: the twelve Gen3 signal points, no overlay -> cluster ntuples; prefilter noise filters, CA clustering (R = 0.4, min 10 hits) on CSC rechits with -20<Tpeak<40, -50<Tpeak-Twire<25, truth steps, no cluster cuts"
