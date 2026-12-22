@@ -1,0 +1,15 @@
+# A variant of configs_src_bkg_zb_ca (2026-12-17): the same SM backgrounds,
+# cuts and clustering, but the muon rechits are read as simulated (DRPremix
+# pileup and noise), without the MC cleaning and without the ZeroBias
+# overlay.  It is the reference for the "raw background vs background +
+# cleaning + overlay" cluster comparison (scripts/compare_bkg_total.py), whose
+# overlay side is the read of the v1 ntuples (configs_src_bkg_zb_ca_ntuple_v1).
+#
+# Inherited from configs_src_bkg_zb_ca: samples.yaml, histograms.yaml (the
+# same regions, cuts, variables and prefilter), columns.yaml (Cambridge/Aachen
+# on preselected CSC rechits), variables.yaml, derived_plots.yaml,
+# corrections.yaml, reweights.yaml.  Its own files:
+#   overlay.yaml     empty: no MC cleaning, no ZeroBias overlay
+#   selections.yaml  the background's, minus overlay_{csc,rpc}_from_{mc,zb}
+extends: ../configs_src_bkg_zb_ca
+description: "Cluster sources, SM backgrounds as simulated (no MC cleaning, no ZeroBias overlay), configs_src_bkg_zb_ca's histograms and cuts, Cambridge/Aachen clustering (R = 0.4, min cluster size 10) on CSC rechits with -20<Tpeak<40, -50<Tpeak-Twire<25 (variant of configs_src_bkg_zb_ca)"

@@ -250,7 +250,13 @@ def cut_label(cut: str) -> str:
 
 
 def summed_background(bkg_all, names, key, hist_cfg, sample_defs, dropped=None):
-    """The xs-weighted sum of every background sample, unit-normalized.
+    """The xs-weighted sum of every background sample, unit-normalized."""
+    total = xs_weighted_sum(bkg_all, names, key, hist_cfg, sample_defs, dropped)
+    return None if total is None else style.normalized(total)
+
+
+def xs_weighted_sum(bkg_all, names, key, hist_cfg, sample_defs, dropped=None):
+    """The xs-weighted sum of every background sample (not normalized).
 
     Each sample enters with weight xs / sumw (its cross section over its summed
     generator weight), the --lumi scaling of suep-plot up to the luminosity,
@@ -281,7 +287,7 @@ def summed_background(bkg_all, names, key, hist_cfg, sample_defs, dropped=None):
             return None
         else:
             total = total + scaled
-    return None if total is None else style.normalized(total)
+    return total
 
 
 def draw(sig_slices, bkg_slices, sample_defs, base, hist_cfg, dest, tag, bkg_tag):

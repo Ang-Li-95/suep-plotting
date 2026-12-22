@@ -1,0 +1,10 @@
+# configs_src_bkg_zb_ca's selections, minus the four that tell where a merged
+# rechit came from: they read the overlay's fromZeroBias field, which a set
+# without an overlay does not have, and every selection is evaluated at
+# startup whether a histogram uses it or not.
+_extends: ../configs_src_bkg_zb_ca
+
+overlay_csc_from_mc: null
+overlay_csc_from_zb: null
+overlay_rpc_from_mc: null
+overlay_rpc_from_zb: null

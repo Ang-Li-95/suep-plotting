@@ -1,0 +1,7 @@
+# No overlay: the background is read as simulated, without the MC cleaning
+# and without the ZeroBias overlay of configs_src_bkg_zb_ca.
+#
+# This file is here only so that the parent's overlay.yaml is not inherited
+# (set.yaml's extends supplies every file a set does not have, and an empty
+# overlay.yaml means "no overlay").  suep-config check warns that it replaces
+# the parent's overlay.yaml: that is what it is for.
