@@ -40,6 +40,62 @@ def _llpidx_is_genpart_index(events):
     return bool(ak.mean(matched_pdg == LLP_PDGID) > 0.5)
 
 
+def _key_matches(keys, values):
+    """For each key, the values of its event that equal it.
+
+    *keys* and *values* are lists of integers per event, e.g. each LLP's
+    SUEPGenPart index and each rechit's ``llpIdx``.  Returns three lists shaped
+    like *keys*:
+    - ``count``: how many values equal the key;
+    - ``first`` and ``second``: the positions of the first and second of those
+      values in the event's *values* list, or 0 where there is none.
+
+    This is what ``keys[:, :, None] == values[:, None, :]`` reduced over the
+    last axis gives (``ak.sum`` for the count, ``ak.argmax`` for the first),
+    but it needs memory linear in the numbers of keys and values.  The
+    broadcast holds N_keys x N_values per event: on the mMed=1000 signal
+    (~250 LLPs and ~1500 rechits per event) that was ~6 GB per 1000 events.
+    """
+    nkey = np.asarray(ak.num(keys, axis=1), dtype=np.int64)
+    nval = np.asarray(ak.num(values, axis=1), dtype=np.int64)
+    key_off = np.concatenate([[0], np.cumsum(nkey)]).astype(np.int64)
+    val_off = np.concatenate([[0], np.cumsum(nval)]).astype(np.int64)
+    keys_flat = np.asarray(ak.flatten(keys, axis=1), dtype=np.int64)
+    vals_flat = np.asarray(ak.flatten(values, axis=1), dtype=np.int64)
+
+    count = np.zeros(len(keys_flat), dtype=np.int64)
+    first = np.zeros(len(keys_flat), dtype=np.int64)
+    second = np.zeros(len(keys_flat), dtype=np.int64)
+    _key_match_kernel(key_off, keys_flat, val_off, vals_flat, count, first, second)
+    return tuple(ak.unflatten(a, nkey) for a in (count, first, second))
+
+
+@njit(cache=True)
+def _key_match_kernel(key_off, keys, val_off, vals, count, first, second):
+    """Compiled loop of :func:`_key_matches`, which defines its outputs.
+
+    Per event, the keys are sorted once, and each value is looked up in them by
+    binary search.  Repeated keys each get the match, as in the broadcast.
+    """
+    for e in range(len(key_off) - 1):
+        k0, k1 = key_off[e], key_off[e + 1]
+        if k0 == k1:
+            continue
+        order = np.argsort(keys[k0:k1], kind="mergesort")
+        sorted_keys = keys[k0:k1][order]
+        v0 = val_off[e]
+        for j in range(v0, val_off[e + 1]):
+            pos = np.searchsorted(sorted_keys, vals[j])
+            while pos < k1 - k0 and sorted_keys[pos] == vals[j]:
+                i = k0 + order[pos]
+                if count[i] == 0:
+                    first[i] = j - v0
+                elif count[i] == 1:
+                    second[i] = j - v0
+                count[i] += 1
+                pos += 1
+
+
 def _build_llps(events):
     """LLP collection from the unpruned SUEPGenPart table.
 
@@ -58,10 +114,9 @@ def _build_llps(events):
     is_dau = has_mom & (mom_pdg == LLP_PDGID)
     dau_mom = mom[is_dau]
 
-    # first daughter per LLP: (nLLP x nDau) comparison of int indices only
-    match = gidx[:, :, None] == dau_mom[:, None, :]
-    has_dau = ak.any(match, axis=2)
-    first = ak.fill_none(ak.argmax(match, axis=2), 0)
+    # first and second daughter per LLP (positions in the daughter list)
+    n_dau, first, second = _key_matches(gidx, dau_mom)
+    has_dau = n_dau >= 1
 
     def of_daughter(field, index, valid):
         """*field* of the daughter at *index* per LLP; None where not *valid*.
@@ -80,10 +135,7 @@ def _build_llps(events):
     # Boost-driven: a more boosted LLP decays into a tighter pair, which is what
     # ultimately sets the eta-phi spread of its rechits.  Second daughter = the
     # matched one that is not `first`; NaN if the LLP has fewer than two stored.
-    dau_local = ak.local_index(dau_mom, axis=1)
-    match2 = match & (dau_local[:, None, :] != first[:, :, None])
-    has_two = ak.sum(match, axis=2) >= 2
-    second = ak.fill_none(ak.argmax(match2, axis=2), 0)
+    has_two = n_dau >= 2
     eta1, eta2 = of_daughter(gp.eta, first, has_two), of_daughter(gp.eta, second, has_two)
     phi1, phi2 = of_daughter(gp.phi, first, has_two), of_daughter(gp.phi, second, has_two)
     t1 = 2 * np.arctan(np.exp(-eta1))

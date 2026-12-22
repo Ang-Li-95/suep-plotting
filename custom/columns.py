@@ -38,7 +38,7 @@ from .clustering import _cluster_merged, _cluster_system, _match_rpc
 from .helpers import (CLUSTER_HIT_SELECTIONS, ISO_SELECTIONS, NO_OBJECT_DR,
                       _cluster_isolation, _clustering_rechits, _dr_to_nearest,
                       _jet_id, _selected_objects, cluster_hit_selection_errors)
-from .llp import _build_llps, _empty_llps, _llp_rechit_dr
+from .llp import _build_llps, _empty_llps, _key_matches, _llp_rechit_dr
 from .params import (DEFAULT_PARAMS, DEFAULTS, LLP_PDGID, PARAM_SPEC,
                      STEP_DEPS, Settings, _cluster_params, configure)
 
@@ -476,9 +476,7 @@ def _llp_hit_counts(rechits, match_key):
                       # The two RPC regions on their own: the denominators
                       # of the merged clustering (see _step_llp_reco).
                       ("RPCBarrel", barrel), ("RPCEndcap", endcap)):
-        nhits[sys] = ak.values_astype(
-            ak.sum(match_key[:, :, None] == hits.llpIdx[:, None, :], axis=2),
-            np.int64)
+        nhits[sys] = _key_matches(match_key, hits.llpIdx)[0]
     nhits["Total"] = nhits["CSC"] + nhits["DT"] + nhits["RPC"]
     return nhits
 
