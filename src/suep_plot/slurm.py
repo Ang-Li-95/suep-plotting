@@ -299,9 +299,13 @@ def submit_jobs(
 
     # The ZeroBias pairs of every task were fixed by suep-overlay-plan before
     # anything is submitted: the tasks only read the plans, so they cannot
-    # disagree, and a file the plans do not list is refused here.
+    # disagree, and a file the plans do not list is refused here.  Cluster
+    # ntuples (suep-skim) are overlaid already, so a set reading them needs
+    # no plans, whatever overlay.yaml it has (suep-run skips them too).
     overlay = load_overlay_config(config_dir / "overlay.yaml")
-    if overlay is not None and overlay.zerobias is not None and simulated_files:
+    reads_ntuples = any(cfg.get("ntuple", False) for cfg in samples.values())
+    if (overlay is not None and overlay.zerobias is not None and simulated_files
+            and not reads_ntuples):
         require_plans(output_dir, overlay.zerobias.pool, overlay.zerobias.lumi_mask,
                       simulated_files, overlay.zerobias.event_filters)
 
