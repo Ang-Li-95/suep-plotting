@@ -86,11 +86,32 @@ def _split_samples(samples, sample_defs):
 
 # ── figure plumbing ───────────────────────────────────────────────
 
+# Smallest gap between the two header texts, as a fraction of the axes width.
+HEADER_GAP = 0.02
+
 
 def cms_label(ax, *, lumi: float | None = None, has_data: bool = False):
     """CMS label: "Simulation Preliminary" for MC-only, "Preliminary" (+ lumi) for data."""
     # MDSNano samples are Run 3 -> 13.6 TeV (mplhep defaults to 13).
-    hep.cms.label("Preliminary", data=has_data, lumi=lumi, com=13.6, ax=ax)
+    _exp, status, lumi_text, _supp = hep.cms.label(
+        "Preliminary", data=has_data, lumi=lumi, com=13.6, ax=ax)
+    _fit_header(ax, status, lumi_text)
+
+
+def _fit_header(ax, left, right) -> None:
+    """Shrink the header texts *left* and *right* together until a gap separates them.
+
+    mplhep places the two independently, so "Simulation Preliminary" ran into
+    "109.95 fb$^{-1}$ (13.6 TeV)".  Texts that already fit keep their size.
+    """
+    renderer = ax.figure.canvas.get_renderer()
+    left_box, right_box = (t.get_window_extent(renderer) for t in (left, right))
+    gap = HEADER_GAP * ax.get_window_extent(renderer).width
+    # The outer edges are the anchors: they stay put when the texts shrink.
+    scale = (right_box.x1 - left_box.x0 - gap) / (left_box.width + right_box.width)
+    if scale < 1:
+        for text in (left, right):
+            text.set_fontsize(text.get_fontsize() * scale)
 
 
 def figure(ratio: bool = False):
@@ -131,9 +152,13 @@ def _series(h: hist.Hist, sample_defs: dict):
 # take two columns in the upper right, and the y-axis grows until the legend
 # sits above the highest curve: a twelve-entry column landed on the curves
 # wherever it went.  scripts/compare_sig_bkg.py switches at the same count.
+# A figure with a background stack always takes the second form: the stack
+# fills the frame, so there is no free spot for one column.
 LEGEND_ONE_COLUMN_MAX = 10
 LEGEND_FONTSIZE = 18
 LEGEND_FONTSIZE_TWO_COLUMNS = 14
+LEGEND_FONTSIZE_STACK = 17
+LEGEND_MAX_WIDTH = 0.97   # of the axes width; a wider legend gets a smaller font
 
 
 def _raise_y_top(ax) -> bool:
@@ -171,32 +196,45 @@ def _legend_above_data(fig, ax, legend, tries: int = 12) -> None:
             return
 
 
-def _draw_legend(fig, ax, title=None) -> None:
-    """The legend: one column up to LEGEND_ONE_COLUMN_MAX entries, else two above the data."""
+def _draw_legend(fig, ax, title=None, stack=False) -> None:
+    """The legend: one column up to LEGEND_ONE_COLUMN_MAX entries, else two above the data.
+
+    With *stack* (the figure has a background stack) it is always two columns
+    above the data.
+    """
     n_entries = len(ax.get_legend_handles_labels()[1])
-    if n_entries <= LEGEND_ONE_COLUMN_MAX:
+    if n_entries <= LEGEND_ONE_COLUMN_MAX and not stack:
         ax.legend(fontsize=LEGEND_FONTSIZE, loc="best", title=title, title_fontsize=16)
         return
-    legend = ax.legend(fontsize=LEGEND_FONTSIZE_TWO_COLUMNS, loc="upper right", ncol=2,
+    fontsize = (LEGEND_FONTSIZE_STACK if n_entries <= LEGEND_ONE_COLUMN_MAX
+                else LEGEND_FONTSIZE_TWO_COLUMNS)
+    legend = ax.legend(fontsize=fontsize, loc="upper right", ncol=2,
                        title=title, title_fontsize=16)
+    renderer = fig.canvas.get_renderer()
+    width, room = (x.get_window_extent(renderer).width for x in (legend, ax))
+    if width > LEGEND_MAX_WIDTH * room:
+        # Two long labels side by side would stick out over the y-axis labels.
+        legend = ax.legend(fontsize=fontsize * LEGEND_MAX_WIDTH * room / width,
+                           loc="upper right", ncol=2, title=title, title_fontsize=16)
     _legend_above_data(fig, ax, legend)
 
 
 def _finish(fig, ax, output_dir: str, name: str, formats, *,
             lumi=None, has_data=False, xlabel=None, ylabel=None, legend=True,
-            annotation=None):
+            annotation=None, stack=False):
     """Label, CMS-tag, save and close one figure -- the tail of every renderer.
 
     *annotation* (a region histogram's "CSC · muon-isolated") becomes the
     legend title, or a corner text when there is no legend.  A *name* with
     slashes (``csc/iso_muon/csc_cluster_size``) is saved into subfolders.
+    *stack* says that the figure has a background stack (see :func:`_draw_legend`).
     """
     if xlabel is not None:
         ax.set_xlabel(xlabel)
     if ylabel is not None:
         ax.set_ylabel(ylabel)
     if legend:
-        _draw_legend(fig, ax, title=annotation)
+        _draw_legend(fig, ax, title=annotation, stack=stack)
     elif annotation:
         ax.text(0.03, 0.97, annotation, transform=ax.transAxes, ha="left",
                 va="top", fontsize=16)
@@ -411,7 +449,8 @@ def plot_histogram(
     _finish(fig, ax, output_dir, name, formats, lumi=lumi,
             has_data=bool(data_samples), xlabel="" if rax is not None else None,
             ylabel="Normalized" if normalize else "Events",
-            annotation=hist_cfg.get("annotation"))
+            annotation=hist_cfg.get("annotation"),
+            stack=bool(bkg_hists) and (unit_stack or not normalize))
 
 
 def _draw_ratio_panel(rax, data_hists: list[hist.Hist], bkg_hists: list[hist.Hist]):

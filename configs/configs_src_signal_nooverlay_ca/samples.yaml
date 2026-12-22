@@ -1,11 +1,12 @@
 # ── SUEP signal: the Gen3 grid (ggH, mMed=125, ctau=5 m) ──────────
 # Same datasets as configs_src_signal, under their registry names.  Colours
-# chosen not to clash with the background stack (blue, orange, red, purple).
+# chosen not to clash with the background stack (blue, orange, red, purple);
+# labels give the full mass point, for the legend of the stack (since 2026-12-22).
 _registry: ../../datasets.yaml
 
-suep_mDark2_temp1: {color: gold, files_per_job: 5}
-suep_mDark2_temp2: {color: gold, files_per_job: 5}
-suep_mDark5_temp1: {color: black, files_per_job: 5}
-suep_mDark5_temp2: {color: black, files_per_job: 5}
-suep_mDark12_temp1: {color: tab:green, files_per_job: 5}
-suep_mDark12_temp2: {color: tab:green, files_per_job: 5}
+suep_mDark2_temp1: {color: gold, files_per_job: 5, label: '$m_{H}$=125, $m_{S}$=2, $T$=1, $c\tau$=5 m'}
+suep_mDark2_temp2: {color: gold, files_per_job: 5, label: '$m_{H}$=125, $m_{S}$=2, $T$=2, $c\tau$=5 m'}
+suep_mDark5_temp1: {color: black, files_per_job: 5, label: '$m_{H}$=125, $m_{S}$=5, $T$=1, $c\tau$=5 m'}
+suep_mDark5_temp2: {color: black, files_per_job: 5, label: '$m_{H}$=125, $m_{S}$=5, $T$=2, $c\tau$=5 m'}
+suep_mDark12_temp1: {color: tab:green, files_per_job: 5, label: '$m_{H}$=125, $m_{S}$=12, $T$=1, $c\tau$=5 m'}
+suep_mDark12_temp2: {color: tab:green, files_per_job: 5, label: '$m_{H}$=125, $m_{S}$=12, $T$=2, $c\tau$=5 m'}

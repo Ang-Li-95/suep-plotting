@@ -8,3 +8,12 @@ suep_mDark5_temp1: {ntuple: true, files: [root://eos.grid.vbc.ac.at//eos/vbc/exp
 suep_mDark5_temp2: {ntuple: true, files: [root://eos.grid.vbc.ac.at//eos/vbc/experiments/cms/store/user/lian/MDSnano_clusters/src_signal_ca_v2/clusters_llp_mdark5_temp2]}
 suep_mDark12_temp1: {ntuple: true, files: [root://eos.grid.vbc.ac.at//eos/vbc/experiments/cms/store/user/lian/MDSnano_clusters/src_signal_ca_v2/clusters_llp_mdark12_temp1]}
 suep_mDark12_temp2: {ntuple: true, files: [root://eos.grid.vbc.ac.at//eos/vbc/experiments/cms/store/user/lian/MDSnano_clusters/src_signal_ca_v2/clusters_llp_mdark12_temp2]}
+# mMed=1000, mS=12 (T=1 since 2026-12-21, as in configs_src_signal_nooverlay_ca_ntuple_v1;
+# T=2 since 2026-12-22), for the background stack, where it replaces mMed=125 mS=12.
+# Only in this set: configs_src_signal_nooverlay_ca itself keeps the six mMed=125
+# points.  Taken from the registry (xs, linestyle ':' for T=1, '-.' for T=2)
+# with the v2 ntuple files; tab:green as suep_mDark12_* because the registry's
+# tab:purple is a background colour in the stack.
+_registry: ../../datasets.yaml
+suep_mMed1000_mDark12_temp1: {ntuple: true, files: [root://eos.grid.vbc.ac.at//eos/vbc/experiments/cms/store/user/lian/MDSnano_clusters/src_signal_ca_v2/clusters_llp_mmed1000_mdark12_temp1], color: tab:green, files_per_job: 5, label: '$m_{H}$=1000, $m_{S}$=12, $T$=1, $c\tau$=5 m'}
+suep_mMed1000_mDark12_temp2: {ntuple: true, files: [root://eos.grid.vbc.ac.at//eos/vbc/experiments/cms/store/user/lian/MDSnano_clusters/src_signal_ca_v2/clusters_llp_mmed1000_mdark12_temp2], color: tab:green, files_per_job: 5, label: '$m_{H}$=1000, $m_{S}$=12, $T$=2, $c\tau$=5 m'}
