@@ -1,9 +1,11 @@
 # The parameters are configs_src_signal_ca's (inherited): they must stay equal to the ones
 # the ntuple was made with, which the run checks.  cached_clusters takes the
-# clusters from the events; only cluster_isolation runs (the skim does not), on the stored
+# clusters from the events.  cluster_fields (since 2026-12-22) rebuilds their hit-based
+# fields from the rechits' clusterIdx: the station valley fields are newer than the ntuple.
+# cluster_isolation, which the skim does not run, is computed on the stored
 # (already JEC-corrected) jets and muons, so muon_sel_foriso / jet_sel_foriso
 # can be changed without re-clustering.
 _extends: ../configs_src_signal_ca
 parameters:
   cached_clusters: true
-steps: [cluster_isolation]
+steps: [cluster_fields, cluster_isolation]

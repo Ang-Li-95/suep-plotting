@@ -41,6 +41,37 @@ _repeat:
       label: '$N_{\mathrm{DT\ clusters}}$, gen-matched, cleaned, $N_{\mathrm{hits}} \geq <CUT>$'
       log_y: true
 
+# The cleaned per-population and size-split counts with the cleaning since
+# 2026-12-21 (the _sel counts; the background's variables.yaml lists the
+# cuts), gen-matched.  Their names follow the background's with src_ in
+# front, which is what scripts/signal_for_stack.py strips.
+- over: populations
+  defs:
+    csc_cluster_n_src_<POP>_sel:
+      expression: ak.sum(events.csc_cluster_src & events.csc_cluster_<POP> & events.csc_cluster_not_all_me11 & events.csc_cluster_time_m5_20 & events.csc_cluster_oot_frac_m5_25_0p5 & events.csc_cluster_time_spread_12p5, axis=1)
+      bins: [6, 0, 6]
+      label: '$N_{\mathrm{CSC\ clusters}}$, gen-matched, <POPLABEL>, cleaned'
+      log_y: true
+    dt_cluster_n_src_<POP>_sel:
+      expression: ak.sum(events.dt_cluster_src & events.dt_cluster_<POP> & events.dt_cluster_rpc_bx_0_1 & events.dt_cluster_mb1_frac_0p5, axis=1)
+      bins: [6, 0, 6]
+      label: '$N_{\mathrm{DT\ clusters}}$, gen-matched, <POPLABEL>, cleaned'
+      log_y: true
+- over: sizes
+  defs:
+    csc_cluster_n_src_iso_sel_<NAME>:
+      expression: ak.sum(events.csc_cluster_src & events.csc_cluster_iso & events.csc_cluster_not_all_me11 & events.csc_cluster_time_m5_20 & events.csc_cluster_oot_frac_m5_25_0p5 & events.csc_cluster_time_spread_12p5 & events.csc_cluster_size_<NAME>, axis=1)
+      bins: [6, 0, 6]
+      label: '$N_{\mathrm{CSC\ clusters}}$, gen-matched, isolated, cleaned, $N_{\mathrm{hits}} \geq <CUT>$'
+      log_y: true
+    dt_cluster_n_src_iso_sel_<NAME>:
+      expression: ak.sum(events.dt_cluster_src & events.dt_cluster_iso & events.dt_cluster_rpc_bx_0_1 & events.dt_cluster_mb1_frac_0p5 & events.dt_cluster_size_<NAME>, axis=1)
+      bins: [6, 0, 6]
+      label: '$N_{\mathrm{DT\ clusters}}$, gen-matched, isolated, cleaned, $N_{\mathrm{hits}} \geq <CUT>$'
+      log_y: true
+
+# The counts below use the cleaning before 2026-12-21 and are no longer
+# filled by this set; kept for the frozen *_ntuple_v1 sets.
 # Per population (selections.yaml): the counts of configs_src_bkg_zb with
 # csc_cluster_src / dt_cluster_src on top, for the signal on the stack.
 - over: populations

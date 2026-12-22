@@ -65,7 +65,7 @@ sets read the version-2 ones (submitted 2026-12-16), whose skim does not run
 
 Each set has `set.yaml` (`extends:` the analysis set whose cuts it uses), its own
 `samples.yaml` (`ntuple: true` and the ntuple directory per sample), and its own
-`columns.yaml` (`cached_clusters: true`, `steps: [cluster_isolation]`).
+`columns.yaml` (`cached_clusters: true`, `steps: [cluster_fields, cluster_isolation]`).
 Everything else is inherited. **To try other cluster cuts, copy
 `selections.yaml` and/or `histograms.yaml` into the `_ntuple` set and edit
 them there.**
@@ -103,9 +103,9 @@ The nooverlay set applies its own trigger prefilter when it reads.
   `cluster_fields` rebuilds every field the clustering derives from the hits
   (position, shape, depth profile, time, truth match) from those indices,
   with the current `custom/clustering.py`, so a field added there reaches the
-  `_ntuple` sets without a re-skim. It is **off by default**: add it to the
-  `_ntuple` set's `steps:` (`[cluster_fields, cluster_isolation]`) when a
-  new field is needed. It costs about a third of clustering again (0.7-1.2 s
+  `_ntuple` sets without a re-skim. It is in the `steps:` of the three `_ntuple`
+  sets since 2026-12-22 (`[cluster_fields, cluster_isolation]`), for the station
+  valley fields; drop it when no field newer than the ntuple is filled. It costs about a third of clustering again (0.7-1.2 s
   per 1000 events). The RPC match (`rpc_mode: match`) is kept as stored;
   `cluster_isolation` remakes the isolation. A version-1 ntuple is still read,
   but not with `cluster_fields`, and it lacks fields added since it was made

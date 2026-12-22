@@ -153,7 +153,7 @@ def _flat_depth_key(rechits):
 
     One chain of physical layers through the stations, in depth order, which
     the valley fields read as the cluster's longitudinal profile (see
-    :func:`_depth_profile`).  Hits of different chambers at the same (station,
+    :func:`_valleys`).  Hits of different chambers at the same (station,
     layer) share a value.
 
     * CSC: ``(station - 1) * 6 + layer``, 0-23; the layer is read off the
@@ -467,6 +467,8 @@ _POSITION_FIELDS = ("size", "eta", "phi", "x", "y", "z", "r", "etaSpread",
                     "phiSpread", "rSpread", "zSpread")
 _STATION_FIELDS = ("nStation", "stationSpan", "avgStation", "maxStationFrac")
 _DEPTH_FIELDS = ("nEmptyLayer", "valleyDepth", "valleyArea", "valleySignif")
+_STATION_VALLEY_FIELDS = ("nEmptyStation", "stationValleyDepth", "stationValleyArea",
+                          "stationValleySignif")
 _FIRST_HIT_FIELDS = ("firstChamber", "firstStation")
 _INNER_FIELDS = ("station1Frac", "chamber11Frac", "chamber12Frac")
 _TRUTH_FIELDS = ("nMatchedHits", "matchedLLPIdx", "matched", "nMatchedLLP", "hasTruth")
@@ -490,6 +492,7 @@ _TIME_FIELDS = ("time", "timeStrip", "timeWire",
 _FIELD_DTYPES = {
     "size": np.int64, "nStation": np.int64, "stationSpan": np.int64,
     "nLayer": np.int64, "nZLayer": np.int64, "nEmptyLayer": np.int64,
+    "nEmptyStation": np.int64,
     "nMatchedHits": np.int64,
     "firstChamber": np.int64, "firstStation": np.int64,
     "matchedLLPIdx": np.int64, "matched": np.bool_,
@@ -508,8 +511,8 @@ def _unit_fields(unit: str) -> tuple:
 def _cluster_fields(has_time: bool, merged: bool) -> list:
     """The per-cluster scalar fields, in the order of the cluster record."""
     fields = [*_POSITION_FIELDS, *_STATION_FIELDS, *_unit_fields("Layer"),
-              *_unit_fields("ZLayer"), *_DEPTH_FIELDS, *_FIRST_HIT_FIELDS,
-              *_INNER_FIELDS, *_TRUTH_FIELDS]
+              *_unit_fields("ZLayer"), *_DEPTH_FIELDS, *_STATION_VALLEY_FIELDS,
+              *_FIRST_HIT_FIELDS, *_INNER_FIELDS, *_TRUTH_FIELDS]
     if has_time:
         fields += _TIME_FIELDS
     if merged:
@@ -595,39 +598,39 @@ def _hits_per_unit(keys, unit: str) -> dict:
                             float(counts.max() / counts.sum()))))
 
 
-def _depth_profile(depth) -> dict:
-    """Gaps and valleys in the cluster's hits-per-layer profile along depth.
+def _valleys(depth, fields) -> dict:
+    """Gaps and valleys in the cluster's hits-per-unit profile along depth.
 
-    *depth* is each hit's :func:`_flat_depth_key` (-1 hits are left out).
-    Over the layers from the first to the last occupied one, with n_i hits in
-    layer i and N in all, L_i / R_i are the running maxima of n from the
+    *depth* is each hit's depth unit, counted from the inside (-1 hits are
+    left out): the layer (:func:`_flat_depth_key`, *fields* =
+    :data:`_DEPTH_FIELDS`) or the station (:data:`_STATION_VALLEY_FIELDS`).
+    Over the units from the first to the last occupied one, with n_i hits in
+    unit i and N in all, L_i / R_i are the running maxima of n from the
     inside / outside and min(L_i, R_i) is the level the profile would have
-    without a dip.  Then
+    without a dip.  The four *fields* are, in order,
 
-    * ``nEmptyLayer``: layers with no hit between the first and last
-      occupied one;
-    * ``valleyDepth`` (V): max_i (min(L_i, R_i) - n_i) / max_i n_i;
-    * ``valleyArea`` (A): sum_i (min(L_i, R_i) - n_i) / N;
-    * ``valleySignif`` (S): max_i (min(L_i, R_i) - n_i) / sqrt(min(L_i, R_i)),
-      the deficit in units of its Poisson error.  The first and last layers
+    * the number of units with no hit between the first and last occupied one;
+    * the valley depth (V): max_i (min(L_i, R_i) - n_i) / max_i n_i;
+    * the valley area (A): sum_i (min(L_i, R_i) - n_i) / N;
+    * the significance (S): max_i (min(L_i, R_i) - n_i) / sqrt(min(L_i, R_i)),
+      the deficit in units of its Poisson error.  The first and last units
       are occupied, so min(L_i, R_i) >= 1 throughout.
 
     V and A are those of the normalised profile f = n / N, as computed by
-    ``valley(f)`` in docs/derived-columns.md.  A cluster without a depth (RPC
-    hits only) gets -1 and NaN.
+    ``valley(f)`` in docs/derived-columns.md.  A cluster without a depth (for
+    the layers, RPC hits only) gets -1 and NaN.
     """
     d = depth[depth >= 0]
     if not len(d):
-        return {"nEmptyLayer": -1, "valleyDepth": np.nan, "valleyArea": np.nan,
-                "valleySignif": np.nan}
+        return dict(zip(fields, (-1, np.nan, np.nan, np.nan)))
     n = np.bincount(d - d.min()).astype(np.float64)
     level = np.minimum(np.maximum.accumulate(n),
                        np.maximum.accumulate(n[::-1])[::-1])
     deficit = level - n
-    return {"nEmptyLayer": int(np.count_nonzero(n == 0)),
-            "valleyDepth": float(deficit.max() / n.max()),
-            "valleyArea": float(deficit.sum() / n.sum()),
-            "valleySignif": float((deficit / np.sqrt(level)).max())}
+    return dict(zip(fields, (int(np.count_nonzero(n == 0)),
+                             float(deficit.max() / n.max()),
+                             float(deficit.sum() / n.sum()),
+                             float((deficit / np.sqrt(level)).max()))))
 
 
 def _first_hit(dist, chamber, station) -> tuple[dict, int]:
@@ -749,11 +752,12 @@ def _one_cluster(c: dict, has_truth: bool, has_time: bool, has_wire: bool,
     row.update(_hits_per_unit(c["layerkey"], "Layer"))
     row.update(_hits_per_unit(c["zlayerkey"], "ZLayer"))
     # RPC hits have depth -1, so a merged cluster's profile is its own system's.
-    row.update(_depth_profile(c["depth"]))
+    row.update(_valleys(c["depth"], _DEPTH_FIELDS))
     first_hit, first = _first_hit(c["dist"], c["chamber"], c["station"])
     row.update(first_hit)
     own = c["source"] == primary_code if merged else slice(None)
     row.update(_inner_chambers(c["station"][own], c["chamber"][own]))
+    row.update(_valleys(np.abs(c["station"][own]), _STATION_VALLEY_FIELDS))
     truth, all_idx, all_hits = _truth_match(c["llpidx"], settings["match_min_hits"])
     row.update(truth, hasTruth=has_truth)
     if has_time:

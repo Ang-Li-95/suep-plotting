@@ -74,12 +74,37 @@ csc_cluster_time_m5_20:
 csc_cluster_timewidth_25:
   label: 'time width 75-25% < 25 ns'
   expression: (events.cscCluster.timeWidth75_25 < 25)
+# Replaced by dt_cluster_rpc_bx_0_1 below in the cleaned categories since
+# 2026-12-21; kept for the frozen *_ntuple_v1 sets, whose histograms use it.
 dt_cluster_rpc_bx_0_2:
   label: 'mean RPC BX $\in [0, 2]$'
   expression: (events.dtCluster.rpcBx >= 0) & (events.dtCluster.rpcBx <= 2)
 dt_cluster_mb1_frac_0p5:
   label: 'fraction in MB1 < 0.5'
   expression: (events.dtCluster.station1Frac < 0.5)
+
+# Added 2026-12-21 to the cleaned categories (histograms.yaml).  The CSC time
+# cuts read Tpeak only, never Twire: the out-of-time fraction is that of
+# ootHitFracM5To25 (Tpeak outside the closed window [-5, 25] ns) and the
+# RMS is timeSpread (the RMS of Tpeak about its mean).  The DT window
+# [0, 1] replaces [0, 2] in the cleaned categories.  A cluster with no timed
+# CSC hit or no RPC hit (NaN) fails, as above.
+csc_cluster_oot_frac_m5_25_0p5:
+  label: 'out-of-time fraction ($t_{\mathrm{peak}} \notin [-5, 25]$ ns) < 0.5'
+  expression: (events.cscCluster.ootHitFracM5To25 < 0.5)
+csc_cluster_time_spread_12p5:
+  label: '$t_{\mathrm{peak}}$ RMS < 12.5 ns'
+  expression: (events.cscCluster.timeSpread < 12.5)
+dt_cluster_rpc_bx_0_1:
+  label: 'mean RPC BX $\in [0, 1]$'
+  expression: (events.dtCluster.rpcBx >= 0) & (events.dtCluster.rpcBx <= 1)
+
+# The cleaned categories <sys>_iso_sel of histograms.yaml as one mask per
+# cluster, for the variables that need the selected clusters of an event
+# (the cluster pairs of the top-level variables.yaml).  The size bins are
+# <SYS>_cluster_iso_sel_<NAME> below.  Keep in step with the categories' cuts.
+csc_cluster_iso_sel: events.csc_cluster_iso & events.csc_cluster_not_all_me11 & events.csc_cluster_time_m5_20 & events.csc_cluster_oot_frac_m5_25_0p5 & events.csc_cluster_time_spread_12p5
+dt_cluster_iso_sel: events.dt_cluster_iso & events.dt_cluster_rpc_bx_0_1 & events.dt_cluster_mb1_frac_0p5
 
 # Each template is written once and filled in per axis entry.
 _repeat:
@@ -107,6 +132,7 @@ _repeat:
     <SYS>_cluster_size_<NAME>:
       label: '$N_{\mathrm{hits}} \geq <CUT>$'
       expression: events.<SYS>Cluster.size >= <CUT>
+    <SYS>_cluster_iso_sel_<NAME>: events.<SYS>_cluster_iso_sel & events.<SYS>_cluster_size_<NAME>
 
 # ── Where a merged rechit came from (overlay.yaml) ────────────────
 overlay_csc_from_mc: {label: from simulation, expression: ~events.cscRechits.fromZeroBias}

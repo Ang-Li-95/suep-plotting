@@ -356,6 +356,13 @@ clusters 4-vectors; the times are taken from the constituent rechits.
   the layers. A CSC hit more than 0.8 cm from every plane of its chamber, or
   of a chamber missing from the table, is left out. RPC clusters
   (`rpc_mode: separate`) have no depth: −1 / NaN.
+- **Station profile** (since 2026-12-22) — the same four quantities for the hits
+  per station, ME1-ME4 / MB1-MB4: `nEmptyStation`, `stationValleyDepth`,
+  `stationValleyArea`, `stationValleySignif` (raw hit counts, a merged cluster's
+  own-system hits only). ME1/1 is deliberately not a unit of its own in front of
+  ME1/2: the two rings cover different |η|, so 97 % of the background clusters
+  with ME1/1 and ME2+ hits have no ME1/2 or ME1/3 hit, and the split would show a
+  "valley" for nearly every cluster in ME1/1.
 - **Isolation** — `drMuon` / `drJet`: the dR
   from the cluster centroid to the closest such object, or `NO_OBJECT_DR` (999)
   in events that have none — so an isolation cut is a plain `drMuon >= x` with no

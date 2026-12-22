@@ -34,18 +34,80 @@ regions:
         - dt_cluster_n
         # Gen-matched clusters per event passing the background's cleaned
         # categories (variables.yaml), in the background's order.
-        - csc_cluster_n_src_iso_me11lt1_intime_small
-        - csc_cluster_n_src_iso_me11lt1_intime_medium
-        - csc_cluster_n_src_iso_me11lt1_intime_large
-        - csc_cluster_n_src_iso_me11lt1_intime_Xlarge
-        - dt_cluster_n_src_iso_rpcbx0to2_small
-        - dt_cluster_n_src_iso_rpcbx0to2_medium
-        - dt_cluster_n_src_iso_rpcbx0to2_large
-        - dt_cluster_n_src_iso_rpcbx0to2_Xlarge
-        - dt_cluster_n_src_in_jet_rpcbx0to2
-        - dt_cluster_n_src_on_muon_rpcbx0to2
-        - csc_cluster_n_src_in_jet_me11lt1_intime
-        - csc_cluster_n_src_on_muon_me11lt1_intime
+        - csc_cluster_n_src_iso_sel_small
+        - csc_cluster_n_src_iso_sel_medium
+        - csc_cluster_n_src_iso_sel_large
+        - csc_cluster_n_src_iso_sel_Xlarge
+        - dt_cluster_n_src_iso_sel_small
+        - dt_cluster_n_src_iso_sel_medium
+        - dt_cluster_n_src_iso_sel_large
+        - dt_cluster_n_src_iso_sel_Xlarge
+        - dt_cluster_n_src_in_jet_sel
+        - dt_cluster_n_src_on_muon_sel
+        - csc_cluster_n_src_in_jet_sel
+        - csc_cluster_n_src_on_muon_sel
+        # |dphi| and |deta| between the gen-matched clusters of each cleaned category:
+        # CSC pairs, DT pairs, and CSC and DT pooled (top-level variables.yaml).
+        - csc_cluster_max_dphi_src_iso_sel
+        - csc_cluster_min_dphi_src_iso_sel
+        - csc_cluster_max_deta_src_iso_sel
+        - csc_cluster_min_deta_src_iso_sel
+        - dt_cluster_max_dphi_src_iso_sel
+        - dt_cluster_min_dphi_src_iso_sel
+        - dt_cluster_max_deta_src_iso_sel
+        - dt_cluster_min_deta_src_iso_sel
+        - cscdt_cluster_max_dphi_src_iso_sel
+        - cscdt_cluster_min_dphi_src_iso_sel
+        - cscdt_cluster_max_deta_src_iso_sel
+        - cscdt_cluster_min_deta_src_iso_sel
+        - csc_cluster_max_dphi_src_iso_sel_small
+        - csc_cluster_min_dphi_src_iso_sel_small
+        - csc_cluster_max_deta_src_iso_sel_small
+        - csc_cluster_min_deta_src_iso_sel_small
+        - dt_cluster_max_dphi_src_iso_sel_small
+        - dt_cluster_min_dphi_src_iso_sel_small
+        - dt_cluster_max_deta_src_iso_sel_small
+        - dt_cluster_min_deta_src_iso_sel_small
+        - cscdt_cluster_max_dphi_src_iso_sel_small
+        - cscdt_cluster_min_dphi_src_iso_sel_small
+        - cscdt_cluster_max_deta_src_iso_sel_small
+        - cscdt_cluster_min_deta_src_iso_sel_small
+        - csc_cluster_max_dphi_src_iso_sel_medium
+        - csc_cluster_min_dphi_src_iso_sel_medium
+        - csc_cluster_max_deta_src_iso_sel_medium
+        - csc_cluster_min_deta_src_iso_sel_medium
+        - dt_cluster_max_dphi_src_iso_sel_medium
+        - dt_cluster_min_dphi_src_iso_sel_medium
+        - dt_cluster_max_deta_src_iso_sel_medium
+        - dt_cluster_min_deta_src_iso_sel_medium
+        - cscdt_cluster_max_dphi_src_iso_sel_medium
+        - cscdt_cluster_min_dphi_src_iso_sel_medium
+        - cscdt_cluster_max_deta_src_iso_sel_medium
+        - cscdt_cluster_min_deta_src_iso_sel_medium
+        - csc_cluster_max_dphi_src_iso_sel_large
+        - csc_cluster_min_dphi_src_iso_sel_large
+        - csc_cluster_max_deta_src_iso_sel_large
+        - csc_cluster_min_deta_src_iso_sel_large
+        - dt_cluster_max_dphi_src_iso_sel_large
+        - dt_cluster_min_dphi_src_iso_sel_large
+        - dt_cluster_max_deta_src_iso_sel_large
+        - dt_cluster_min_deta_src_iso_sel_large
+        - cscdt_cluster_max_dphi_src_iso_sel_large
+        - cscdt_cluster_min_dphi_src_iso_sel_large
+        - cscdt_cluster_max_deta_src_iso_sel_large
+        - cscdt_cluster_min_deta_src_iso_sel_large
+        - csc_cluster_max_dphi_src_iso_sel_Xlarge
+        - csc_cluster_min_dphi_src_iso_sel_Xlarge
+        - csc_cluster_max_deta_src_iso_sel_Xlarge
+        - csc_cluster_min_deta_src_iso_sel_Xlarge
+        - dt_cluster_max_dphi_src_iso_sel_Xlarge
+        - dt_cluster_min_dphi_src_iso_sel_Xlarge
+        - dt_cluster_max_deta_src_iso_sel_Xlarge
+        - dt_cluster_min_deta_src_iso_sel_Xlarge
+        - cscdt_cluster_max_dphi_src_iso_sel_Xlarge
+        - cscdt_cluster_min_dphi_src_iso_sel_Xlarge
+        - cscdt_cluster_max_deta_src_iso_sel_Xlarge
+        - cscdt_cluster_min_deta_src_iso_sel_Xlarge
         objects:
           # Every gen-matched CSC cluster (no isolation or cleaning).
           csc_src:
@@ -75,6 +137,10 @@ regions:
             - csc_cluster_valley_depth
             - csc_cluster_valley_area
             - csc_cluster_valley_signif
+            - csc_cluster_n_empty_station
+            - csc_cluster_station_valley_depth
+            - csc_cluster_station_valley_area
+            - csc_cluster_station_valley_signif
             - csc_cluster_r_spread
             - csc_cluster_z_spread
             - csc_cluster_dr_muon
@@ -127,31 +193,33 @@ regions:
             - csc_cluster_oot_hit_frac_m5_25_comb
             - csc_cluster_oot_hit_frac_m5_40_comb
           # The background's CSC categories, gen-matched: isolated, then
-          # isolated with ME1/1 fraction < 1 and mean Tpeak in [-5, 20] ns,
+          # isolated with the cleaning (since 2026-12-21: ME1/1 fraction < 1,
+          # mean Tpeak in [-5, 20] ns, Tpeak out-of-time fraction outside
+          # [-5, 25] ns < 0.5, Tpeak RMS < 12.5 ns; Tpeak only, no Twire),
           # then that split by minimum cluster size (selections.yaml).
           csc_src_iso:
             cut: [csc_cluster_src, csc_cluster_iso]
             label: CSC clusters, gen-matched, isolated
             vars: *csc_vars
           csc_src_iso_sel:
-            cut: [csc_cluster_src, csc_cluster_iso, csc_cluster_not_all_me11, csc_cluster_time_m5_20]
-            label: 'CSC clusters, gen-matched, isolated, ME1/1 frac < 1, $\langle t_{\mathrm{peak}}\rangle \in [-5, 20]$ ns'
+            cut: [csc_cluster_src, csc_cluster_iso, csc_cluster_not_all_me11, csc_cluster_time_m5_20, csc_cluster_oot_frac_m5_25_0p5, csc_cluster_time_spread_12p5]
+            label: 'CSC clusters, gen-matched, isolated, ME1/1 frac < 1, $\langle t_{\mathrm{peak}}\rangle \in [-5, 20]$ ns, OOT frac < 0.5, $t_{\mathrm{peak}}$ RMS < 12.5 ns'
             vars: *csc_vars
           csc_src_iso_sel_small:
-            cut: [csc_cluster_src, csc_cluster_iso, csc_cluster_not_all_me11, csc_cluster_time_m5_20, csc_cluster_size_small]
-            label: 'CSC clusters, gen-matched, isolated, ME1/1 frac < 1, $\langle t_{\mathrm{peak}}\rangle \in [-5, 20]$ ns, size>=10'
+            cut: [csc_cluster_src, csc_cluster_iso, csc_cluster_not_all_me11, csc_cluster_time_m5_20, csc_cluster_oot_frac_m5_25_0p5, csc_cluster_time_spread_12p5, csc_cluster_size_small]
+            label: 'CSC clusters, gen-matched, isolated, ME1/1 frac < 1, $\langle t_{\mathrm{peak}}\rangle \in [-5, 20]$ ns, OOT frac < 0.5, $t_{\mathrm{peak}}$ RMS < 12.5 ns, size>=10'
             vars: *csc_vars
           csc_src_iso_sel_medium:
-            cut: [csc_cluster_src, csc_cluster_iso, csc_cluster_not_all_me11, csc_cluster_time_m5_20, csc_cluster_size_medium]
-            label: 'CSC clusters, gen-matched, isolated, ME1/1 frac < 1, $\langle t_{\mathrm{peak}}\rangle \in [-5, 20]$ ns, size>=20'
+            cut: [csc_cluster_src, csc_cluster_iso, csc_cluster_not_all_me11, csc_cluster_time_m5_20, csc_cluster_oot_frac_m5_25_0p5, csc_cluster_time_spread_12p5, csc_cluster_size_medium]
+            label: 'CSC clusters, gen-matched, isolated, ME1/1 frac < 1, $\langle t_{\mathrm{peak}}\rangle \in [-5, 20]$ ns, OOT frac < 0.5, $t_{\mathrm{peak}}$ RMS < 12.5 ns, size>=20'
             vars: *csc_vars
           csc_src_iso_sel_large:
-            cut: [csc_cluster_src, csc_cluster_iso, csc_cluster_not_all_me11, csc_cluster_time_m5_20, csc_cluster_size_large]
-            label: 'CSC clusters, gen-matched, isolated, ME1/1 frac < 1, $\langle t_{\mathrm{peak}}\rangle \in [-5, 20]$ ns, size>=50'
+            cut: [csc_cluster_src, csc_cluster_iso, csc_cluster_not_all_me11, csc_cluster_time_m5_20, csc_cluster_oot_frac_m5_25_0p5, csc_cluster_time_spread_12p5, csc_cluster_size_large]
+            label: 'CSC clusters, gen-matched, isolated, ME1/1 frac < 1, $\langle t_{\mathrm{peak}}\rangle \in [-5, 20]$ ns, OOT frac < 0.5, $t_{\mathrm{peak}}$ RMS < 12.5 ns, size>=50'
             vars: *csc_vars
           csc_src_iso_sel_xlarge:
-            cut: [csc_cluster_src, csc_cluster_iso, csc_cluster_not_all_me11, csc_cluster_time_m5_20, csc_cluster_size_Xlarge]
-            label: 'CSC clusters, gen-matched, isolated, ME1/1 frac < 1, $\langle t_{\mathrm{peak}}\rangle \in [-5, 20]$ ns, size>=100'
+            cut: [csc_cluster_src, csc_cluster_iso, csc_cluster_not_all_me11, csc_cluster_time_m5_20, csc_cluster_oot_frac_m5_25_0p5, csc_cluster_time_spread_12p5, csc_cluster_size_Xlarge]
+            label: 'CSC clusters, gen-matched, isolated, ME1/1 frac < 1, $\langle t_{\mathrm{peak}}\rangle \in [-5, 20]$ ns, OOT frac < 0.5, $t_{\mathrm{peak}}$ RMS < 12.5 ns, size>=100'
             vars: *csc_vars
           # Every gen-matched DT cluster (no isolation or cleaning).
           dt_src:
@@ -178,6 +246,10 @@ regions:
             - dt_cluster_valley_depth
             - dt_cluster_valley_area
             - dt_cluster_valley_signif
+            - dt_cluster_n_empty_station
+            - dt_cluster_station_valley_depth
+            - dt_cluster_station_valley_area
+            - dt_cluster_station_valley_signif
             - dt_cluster_r_spread
             - dt_cluster_z_spread
             - dt_cluster_dr_muon
@@ -194,27 +266,33 @@ regions:
             - {var: dt_cluster_rpc_out_of_time_frac, selections: [dt_cluster_has_rpc]}
             - {var: dt_cluster_rpc_time_from_bx, selections: [dt_cluster_has_rpc]}
           # The background's DT categories, gen-matched: isolated, then
-          # isolated with mean RPC BX in [0, 2] and MB1 hit fraction < 0.5,
-          # split by minimum cluster size (selections.yaml).
+          # isolated with the cleaning (since 2026-12-21: mean RPC BX in
+          # [0, 1] and MB1 hit fraction < 0.5), unsplit and split by minimum
+          # cluster size (selections.yaml).  Named dt_src_iso_rpcbx0to2_*
+          # before the RPC BX window changed.
           dt_src_iso:
             cut: [dt_cluster_src, dt_cluster_iso]
             label: DT clusters, gen-matched, isolated
             vars: *dt_vars
-          dt_src_iso_rpcbx0to2_small:
-            cut: [dt_cluster_src, dt_cluster_iso, dt_cluster_rpc_bx_0_2, dt_cluster_mb1_frac_0p5, dt_cluster_size_small]
-            label: 'DT clusters, gen-matched, isolated, mean RPC BX $\in [0, 2]$, MB1 frac < 0.5, size>=10'
+          dt_src_iso_sel:
+            cut: [dt_cluster_src, dt_cluster_iso, dt_cluster_rpc_bx_0_1, dt_cluster_mb1_frac_0p5]
+            label: 'DT clusters, gen-matched, isolated, mean RPC BX $\in [0, 1]$, MB1 frac < 0.5'
             vars: *dt_vars
-          dt_src_iso_rpcbx0to2_medium:
-            cut: [dt_cluster_src, dt_cluster_iso, dt_cluster_rpc_bx_0_2, dt_cluster_mb1_frac_0p5, dt_cluster_size_medium]
-            label: 'DT clusters, gen-matched, isolated, mean RPC BX $\in [0, 2]$, MB1 frac < 0.5, size>=20'
+          dt_src_iso_sel_small:
+            cut: [dt_cluster_src, dt_cluster_iso, dt_cluster_rpc_bx_0_1, dt_cluster_mb1_frac_0p5, dt_cluster_size_small]
+            label: 'DT clusters, gen-matched, isolated, mean RPC BX $\in [0, 1]$, MB1 frac < 0.5, size>=10'
             vars: *dt_vars
-          dt_src_iso_rpcbx0to2_large:
-            cut: [dt_cluster_src, dt_cluster_iso, dt_cluster_rpc_bx_0_2, dt_cluster_mb1_frac_0p5, dt_cluster_size_large]
-            label: 'DT clusters, gen-matched, isolated, mean RPC BX $\in [0, 2]$, MB1 frac < 0.5, size>=50'
+          dt_src_iso_sel_medium:
+            cut: [dt_cluster_src, dt_cluster_iso, dt_cluster_rpc_bx_0_1, dt_cluster_mb1_frac_0p5, dt_cluster_size_medium]
+            label: 'DT clusters, gen-matched, isolated, mean RPC BX $\in [0, 1]$, MB1 frac < 0.5, size>=20'
             vars: *dt_vars
-          dt_src_iso_rpcbx0to2_xlarge:
-            cut: [dt_cluster_src, dt_cluster_iso, dt_cluster_rpc_bx_0_2, dt_cluster_mb1_frac_0p5, dt_cluster_size_Xlarge]
-            label: 'DT clusters, gen-matched, isolated, mean RPC BX $\in [0, 2]$, MB1 frac < 0.5, size>=100'
+          dt_src_iso_sel_large:
+            cut: [dt_cluster_src, dt_cluster_iso, dt_cluster_rpc_bx_0_1, dt_cluster_mb1_frac_0p5, dt_cluster_size_large]
+            label: 'DT clusters, gen-matched, isolated, mean RPC BX $\in [0, 1]$, MB1 frac < 0.5, size>=50'
+            vars: *dt_vars
+          dt_src_iso_sel_xlarge:
+            cut: [dt_cluster_src, dt_cluster_iso, dt_cluster_rpc_bx_0_1, dt_cluster_mb1_frac_0p5, dt_cluster_size_Xlarge]
+            label: 'DT clusters, gen-matched, isolated, mean RPC BX $\in [0, 1]$, MB1 frac < 0.5, size>=100'
             vars: *dt_vars
 
 # The background's prefilter (since 2026-12-16; before that noise_filters

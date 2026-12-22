@@ -52,6 +52,38 @@ _repeat:
 # Clusters per event in the cleaned categories (histograms.yaml).  Every
 # selection is also a column of events (fill.attach_selection_columns), so
 # the counts reuse the cuts of selections.yaml instead of restating them.
+# The cleaning since 2026-12-21 (the _sel counts):
+#   CSC: ME1/1 frac < 1, mean Tpeak in [-5, 20] ns, Tpeak out-of-time
+#        fraction (outside [-5, 25] ns) < 0.5, Tpeak RMS < 12.5 ns
+#   DT:  mean RPC BX in [0, 1], MB1 frac < 0.5
+- over: populations
+  defs:
+    csc_cluster_n_<POP>_sel:
+      expression: ak.sum(events.csc_cluster_<POP> & events.csc_cluster_not_all_me11 & events.csc_cluster_time_m5_20 & events.csc_cluster_oot_frac_m5_25_0p5 & events.csc_cluster_time_spread_12p5, axis=1)
+      bins: [6, 0, 6]
+      label: '$N_{\mathrm{CSC\ clusters}}$, <POPLABEL>, cleaned'
+      log_y: true
+    dt_cluster_n_<POP>_sel:
+      expression: ak.sum(events.dt_cluster_<POP> & events.dt_cluster_rpc_bx_0_1 & events.dt_cluster_mb1_frac_0p5, axis=1)
+      bins: [6, 0, 6]
+      label: '$N_{\mathrm{DT\ clusters}}$, <POPLABEL>, cleaned'
+      log_y: true
+- over: sizes
+  defs:
+    csc_cluster_n_iso_sel_<NAME>:
+      expression: ak.sum(events.csc_cluster_iso & events.csc_cluster_not_all_me11 & events.csc_cluster_time_m5_20 & events.csc_cluster_oot_frac_m5_25_0p5 & events.csc_cluster_time_spread_12p5 & events.csc_cluster_size_<NAME>, axis=1)
+      bins: [6, 0, 6]
+      label: '$N_{\mathrm{CSC\ clusters}}$, isolated, cleaned, $N_{\mathrm{hits}} \geq <CUT>$'
+      log_y: true
+    dt_cluster_n_iso_sel_<NAME>:
+      expression: ak.sum(events.dt_cluster_iso & events.dt_cluster_rpc_bx_0_1 & events.dt_cluster_mb1_frac_0p5 & events.dt_cluster_size_<NAME>, axis=1)
+      bins: [6, 0, 6]
+      label: '$N_{\mathrm{DT\ clusters}}$, isolated, cleaned, $N_{\mathrm{hits}} \geq <CUT>$'
+      log_y: true
+
+# The counts with the cleaning before 2026-12-21 (ME1/1 + mean Tpeak for CSC,
+# RPC BX in [0, 2] + MB1 for DT).  Not filled by this set any more; kept for
+# the frozen *_ntuple_v1 sets, whose histograms.yaml lists them.
 - over: populations
   defs:
     csc_cluster_n_<POP>_me11lt1_intime:

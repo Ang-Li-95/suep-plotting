@@ -88,6 +88,10 @@ csc_cluster_oot_hit_frac_m5_40_comb: {expression: events.cscCluster.ootHitFracM5
 csc_cluster_valley_depth: {expression: events.cscCluster.valleyDepth, bins: [21, 0, 1.05], label: 'CSC cluster layer-profile valley depth $V$', log_y: true}
 csc_cluster_valley_area: {expression: events.cscCluster.valleyArea, bins: [60, 0, 3], label: 'CSC cluster layer-profile valley area $A$', log_y: true}
 csc_cluster_valley_signif: {expression: events.cscCluster.valleySignif, bins: [40, 0, 10], label: 'CSC cluster layer-profile valley significance $S$', log_y: true}
+csc_cluster_n_empty_station: {expression: events.cscCluster.nEmptyStation, bins: [4, -0.5, 3.5], label: 'CSC cluster empty stations between first and last occupied', log_y: true}
+csc_cluster_station_valley_depth: {expression: events.cscCluster.stationValleyDepth, bins: [21, 0, 1.05], label: 'CSC cluster station-profile valley depth $V$', log_y: true}
+csc_cluster_station_valley_area: {expression: events.cscCluster.stationValleyArea, bins: [21, 0, 1.05], label: 'CSC cluster station-profile valley area $A$', log_y: true}
+csc_cluster_station_valley_signif: {expression: events.cscCluster.stationValleySignif, bins: [40, 0, 20], label: 'CSC cluster station-profile valley significance $S$', log_y: true}
 csc_cluster_z_spread: {expression: events.cscCluster.zSpread, bins: [40, 0, 250], label: 'CSC cluster $z$ spread [cm]'}
 csc_cluster_zlayer_hits_mean: {expression: events.cscCluster.zLayerHitsMean, bins: [40, 0, 40], label: 'CSC cluster $\langle N_{\mathrm{hits}}/\mathrm{z-layer}\rangle$', log_y: true}
 csc_cluster_zlayer_hits_relrms: {expression: events.cscCluster.zLayerHitsRelRMS, bins: [30, 0, 3], label: 'CSC cluster RMS/mean of $N_{\mathrm{hits}}/\mathrm{z-layer}$'}
@@ -133,6 +137,10 @@ dt_cluster_station_span: {expression: events.dtCluster.stationSpan, bins: [4, -0
 dt_cluster_valley_depth: {expression: events.dtCluster.valleyDepth, bins: [21, 0, 1.05], label: 'DT cluster layer-profile valley depth $V$', log_y: true}
 dt_cluster_valley_area: {expression: events.dtCluster.valleyArea, bins: [60, 0, 15], label: 'DT cluster layer-profile valley area $A$', log_y: true}
 dt_cluster_valley_signif: {expression: events.dtCluster.valleySignif, bins: [40, 0, 10], label: 'DT cluster layer-profile valley significance $S$', log_y: true}
+dt_cluster_n_empty_station: {expression: events.dtCluster.nEmptyStation, bins: [4, -0.5, 3.5], label: 'DT cluster empty stations between first and last occupied', log_y: true}
+dt_cluster_station_valley_depth: {expression: events.dtCluster.stationValleyDepth, bins: [21, 0, 1.05], label: 'DT cluster station-profile valley depth $V$', log_y: true}
+dt_cluster_station_valley_area: {expression: events.dtCluster.stationValleyArea, bins: [21, 0, 1.05], label: 'DT cluster station-profile valley area $A$', log_y: true}
+dt_cluster_station_valley_signif: {expression: events.dtCluster.stationValleySignif, bins: [40, 0, 20], label: 'DT cluster station-profile valley significance $S$', log_y: true}
 dt_cluster_z_spread: {expression: events.dtCluster.zSpread, bins: [40, 0, 250], label: 'DT cluster $z$ spread [cm]'}
 
 # ── CSC + DT clusters together ────────────────────────────────────────
@@ -205,6 +213,41 @@ evt_max_csc_cluster_size: {expression: 'ak.fill_none(ak.max(events.cscCluster.si
 evt_max_dt_cluster_size: {expression: 'ak.fill_none(ak.max(events.dtCluster.size, axis=1), 0)', bins: [120, 0, 1200], label: 'largest DT cluster $N_{\mathrm{hits}}$', log_y: true}
 evt_max_hlt_dt_cluster_size: {expression: 'ak.fill_none(ak.max(events.dtMDSHLTCluster.size, axis=1), 0)', edges: [0, 25, 50, 75, 100, 125, 150, 200, 250, 300, 400], label: 'largest HLT DT cluster $N_{\mathrm{hits}}$'}
 evt_second_csc_cluster_size: {expression: 'ak.fill_none(ak.pad_none(ak.sort(events.cscCluster.size, axis=1, ascending=False), 2, axis=1)[:, 1], 0)', bins: [120, 0, 1200], label: '2nd-largest CSC cluster $N_{\mathrm{hits}}$', log_y: true}
+
+# ── Cluster pairs, per event ──────────────────────────────────────────
+# The largest and smallest |dphi| and |deta| over all pairs of an event's
+# selected clusters: CSC pairs, DT pairs, and (cscdt_*) every pair of the two
+# collections pooled, i.e. CSC-CSC, DT-DT and CSC-DT.  max and min are taken
+# independently, so they may come from different pairs; with exactly two
+# clusters they are equal.  An event with fewer than two is not filled.
+# <CAT> is a selection <sys>_cluster_<CAT>: the cleaned categories of
+# configs_src_bkg_zb_ca, and with src_ those of configs_src_signal_ca
+# (gen-matched).  The pool takes both collections in the same size bin.
+_repeat:
+- over:
+  - {CAT: iso_sel, CATLABEL: 'iso., cleaned'}
+  - {CAT: iso_sel_small, CATLABEL: 'iso., cleaned, $N_{\mathrm{hits}} \geq 10$'}
+  - {CAT: iso_sel_medium, CATLABEL: 'iso., cleaned, $N_{\mathrm{hits}} \geq 20$'}
+  - {CAT: iso_sel_large, CATLABEL: 'iso., cleaned, $N_{\mathrm{hits}} \geq 50$'}
+  - {CAT: iso_sel_Xlarge, CATLABEL: 'iso., cleaned, $N_{\mathrm{hits}} \geq 100$'}
+  - {CAT: src_iso_sel, CATLABEL: 'gen-matched, iso., cleaned'}
+  - {CAT: src_iso_sel_small, CATLABEL: 'gen-matched, iso., cleaned, $N_{\mathrm{hits}} \geq 10$'}
+  - {CAT: src_iso_sel_medium, CATLABEL: 'gen-matched, iso., cleaned, $N_{\mathrm{hits}} \geq 20$'}
+  - {CAT: src_iso_sel_large, CATLABEL: 'gen-matched, iso., cleaned, $N_{\mathrm{hits}} \geq 50$'}
+  - {CAT: src_iso_sel_Xlarge, CATLABEL: 'gen-matched, iso., cleaned, $N_{\mathrm{hits}} \geq 100$'}
+  defs:
+    csc_cluster_max_dphi_<CAT>: {expression: 'ak.max(abs((np.subtract(*ak.unzip(ak.combinations(events.cscCluster.phi[events.csc_cluster_<CAT>], 2, axis=1))) + np.pi) % (2 * np.pi) - np.pi), axis=1)', bins: [32, 0, 3.14159265], label: 'max $|\Delta\phi|$, CSC clusters, <CATLABEL>'}
+    csc_cluster_min_dphi_<CAT>: {expression: 'ak.min(abs((np.subtract(*ak.unzip(ak.combinations(events.cscCluster.phi[events.csc_cluster_<CAT>], 2, axis=1))) + np.pi) % (2 * np.pi) - np.pi), axis=1)', bins: [32, 0, 3.14159265], label: 'min $|\Delta\phi|$, CSC clusters, <CATLABEL>'}
+    csc_cluster_max_deta_<CAT>: {expression: 'ak.max(abs(np.subtract(*ak.unzip(ak.combinations(events.cscCluster.eta[events.csc_cluster_<CAT>], 2, axis=1)))), axis=1)', bins: [25, 0, 5], label: 'max $|\Delta\eta|$, CSC clusters, <CATLABEL>'}
+    csc_cluster_min_deta_<CAT>: {expression: 'ak.min(abs(np.subtract(*ak.unzip(ak.combinations(events.cscCluster.eta[events.csc_cluster_<CAT>], 2, axis=1)))), axis=1)', bins: [25, 0, 5], label: 'min $|\Delta\eta|$, CSC clusters, <CATLABEL>'}
+    dt_cluster_max_dphi_<CAT>: {expression: 'ak.max(abs((np.subtract(*ak.unzip(ak.combinations(events.dtCluster.phi[events.dt_cluster_<CAT>], 2, axis=1))) + np.pi) % (2 * np.pi) - np.pi), axis=1)', bins: [32, 0, 3.14159265], label: 'max $|\Delta\phi|$, DT clusters, <CATLABEL>'}
+    dt_cluster_min_dphi_<CAT>: {expression: 'ak.min(abs((np.subtract(*ak.unzip(ak.combinations(events.dtCluster.phi[events.dt_cluster_<CAT>], 2, axis=1))) + np.pi) % (2 * np.pi) - np.pi), axis=1)', bins: [32, 0, 3.14159265], label: 'min $|\Delta\phi|$, DT clusters, <CATLABEL>'}
+    dt_cluster_max_deta_<CAT>: {expression: 'ak.max(abs(np.subtract(*ak.unzip(ak.combinations(events.dtCluster.eta[events.dt_cluster_<CAT>], 2, axis=1)))), axis=1)', bins: [25, 0, 5], label: 'max $|\Delta\eta|$, DT clusters, <CATLABEL>'}
+    dt_cluster_min_deta_<CAT>: {expression: 'ak.min(abs(np.subtract(*ak.unzip(ak.combinations(events.dtCluster.eta[events.dt_cluster_<CAT>], 2, axis=1)))), axis=1)', bins: [25, 0, 5], label: 'min $|\Delta\eta|$, DT clusters, <CATLABEL>'}
+    cscdt_cluster_max_dphi_<CAT>: {expression: 'ak.max(abs((np.subtract(*ak.unzip(ak.combinations(ak.concatenate([events.cscCluster.phi[events.csc_cluster_<CAT>], events.dtCluster.phi[events.dt_cluster_<CAT>]], axis=1), 2, axis=1))) + np.pi) % (2 * np.pi) - np.pi), axis=1)', bins: [32, 0, 3.14159265], label: 'max $|\Delta\phi|$, CSC+DT clusters, <CATLABEL>'}
+    cscdt_cluster_min_dphi_<CAT>: {expression: 'ak.min(abs((np.subtract(*ak.unzip(ak.combinations(ak.concatenate([events.cscCluster.phi[events.csc_cluster_<CAT>], events.dtCluster.phi[events.dt_cluster_<CAT>]], axis=1), 2, axis=1))) + np.pi) % (2 * np.pi) - np.pi), axis=1)', bins: [32, 0, 3.14159265], label: 'min $|\Delta\phi|$, CSC+DT clusters, <CATLABEL>'}
+    cscdt_cluster_max_deta_<CAT>: {expression: 'ak.max(abs(np.subtract(*ak.unzip(ak.combinations(ak.concatenate([events.cscCluster.eta[events.csc_cluster_<CAT>], events.dtCluster.eta[events.dt_cluster_<CAT>]], axis=1), 2, axis=1)))), axis=1)', bins: [25, 0, 5], label: 'max $|\Delta\eta|$, CSC+DT clusters, <CATLABEL>'}
+    cscdt_cluster_min_deta_<CAT>: {expression: 'ak.min(abs(np.subtract(*ak.unzip(ak.combinations(ak.concatenate([events.cscCluster.eta[events.csc_cluster_<CAT>], events.dtCluster.eta[events.dt_cluster_<CAT>]], axis=1), 2, axis=1)))), axis=1)', bins: [25, 0, 5], label: 'min $|\Delta\eta|$, CSC+DT clusters, <CATLABEL>'}
 
 # ── Prompt objects and event-level quantities ─────────────────────────
 ht: {expression: 'ak.sum(events.Jet.pt[events.jet_sel_foriso], axis=1)', bins: [50, 0, 1000], label: '$H_T$ [GeV]', log_y: true}

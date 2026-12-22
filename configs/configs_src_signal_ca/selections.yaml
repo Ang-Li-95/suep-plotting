@@ -12,6 +12,11 @@ _repeat:
 - over: systems
   defs:
     <SYS>_cluster_src: {label: gen-matched to an LLP, expression: events.<SYS>Cluster.matched}
+    # The background's one-mask cleaned categories, gen-matched.
+    <SYS>_cluster_src_iso_sel: events.<SYS>_cluster_src & events.<SYS>_cluster_iso_sel
+- over: system_sizes
+  defs:
+    <SYS>_cluster_src_iso_sel_<NAME>: events.<SYS>_cluster_src & events.<SYS>_cluster_iso_sel_<NAME>
 
 # Where a merged rechit came from: these read the overlay's fromZeroBias
 # field, which a set without an overlay does not have, and every selection
