@@ -57,10 +57,11 @@ The commands check it before reading anything and say how to renew it.
 ## A first run
 
 ```bash
-suep-config check configs/configs_mds          # does the set work? (seconds)
-suep-run  -c configs/configs_mds -o $SCRATCHDIR/try \
+SET=configs_src_signal_nooverlay_ca_ntuple     # signal, read from the cluster ntuples
+suep-config check configs/$SET                 # does the set work? (~1 min; --static: seconds)
+suep-run  -c configs/$SET -o $SCRATCHDIR/try \
           -s suep_mDark2_temp1 --file-range 0:1 --part 0     # one file, locally
-suep-plot $SCRATCHDIR/try                       # -> $SCRATCHDIR/try/plots/index.html
+suep-plot $SCRATCHDIR/try --formats png -j 4    # -> $SCRATCHDIR/try/plots/index.html
 ```
 
 `-c` names one config set; a wrong name is answered with the list of sets.
@@ -73,10 +74,10 @@ submitting:
 
 ```bash
 OUT=/groups/<group>/<user>/suep_output                # keep runs on group storage
-suep-submit -c configs/configs_mds -o $OUT/configs_mds --files-per-job 10
-suep-status -o $OUT/configs_mds                       # now and then: done / queued / failed + logs
-suep-status -o $OUT/configs_mds --resubmit --mem 16000   # redo the failed tasks, with more memory
-suep-plot   $OUT/configs_mds                          # once complete
+suep-submit -c configs/$SET -o $OUT/$SET --files-per-job 5
+suep-status -o $OUT/$SET                              # now and then: done / queued / failed + logs
+suep-status -o $OUT/$SET --resubmit --mem 16000       # redo the failed tasks, with more memory
+suep-plot   $OUT/$SET                                 # once complete
 ```
 
 `suep-submit` picks the QOS from `--time`, freezes each task's input files,
@@ -96,7 +97,7 @@ tasks wrote. [docs/running.md](docs/running.md) has the details.
    ```
 
    To see which collections and fields there are:
-   `suep-config fields configs/configs_mds -s suep_mDark2_temp1 --grep cscCluster --ranges`.
+   `suep-config fields configs/configs_src_signal_nooverlay_ca_ntuple -s suep_mDark2_temp1 --grep cscCluster --ranges`.
 
 2. **Where to fill it.** List it under a region and cut in the set's
    `histograms.yaml` -- or in a base, to have it in every study built on it:
@@ -136,7 +137,7 @@ matchfrac_csc:
 ```
 
 A study that differs from an existing one in a setting is two files, not a
-copy -- see `configs/configs_mds_minpts50/`:
+copy -- see `configs_archive/configs_mds_minpts50/`:
 
 ```yaml
 # set.yaml
@@ -159,22 +160,20 @@ definition comes from.
 
 | Set | What it fills |
 |---|---|
-| `configs_mds` | reco-only CSC/DT cluster properties and shower shapes (2 signal points + DY) |
-| `configs_mds_minpts50` | `configs_mds` with the standard MDS min cluster size 50 |
-| `configs_mds_signal` | truth level over the Gen3 signal grid: LLPs, matched/unmatched clusters, efficiency chain |
-| `configs_mds_gen` | `configs_mds_signal` plus the LLP shower-shape family |
-| `configs_signal_matched` | gen-matched CSC/DT clusters (CSC times included) and per-event MET, LLP and cluster counts, 12 Gen3 points (mMed 125 and 1000), one region, no selection |
-| `configs_mds_data` | reco cluster plots with isolation cuts, on signal, DY and ZeroBias data |
-| `configs_mds_cosmics` | reco cluster plots on Cosmics (no prompt objects) |
-| `configs_mds_rpcmerge`, `_rpcmerge_data` | the signal / data studies with `rpc_mode: merge` |
-| `configs_mds_src_*` | where a cluster comes from: LLP (`_signal`), DY and SM backgrounds in a jet / on a muon / isolated (`_dy`, `_bkg`), ZeroBias, Cosmics; each in four event regions (all, MET / CSC / DT triggered) |
-| `configs_mds_objects` | prompt objects (MET, jets, leptons) and cluster multiplicities |
-| `configs_mds_trigger` | HLT/L1 MDS trigger efficiencies |
-| `configs_mds_sigonly` | `configs_mds` on the two signal points only |
-| `configs_g4compare` | pre/post Geant4-fix signal (its inputs are currently gone from EOS) |
-| `configs_smoke` | the smoke test: one file, two histograms |
+| `configs_src_bkg_zb_ca` | the standard set: SM backgrounds with the muon rechits overlaid from ZeroBias 2024, CA clustering, cluster populations (in a jet / on a muon / isolated) in the MET / CSC / DT triggered regions |
+| `configs_src_bkg_nooverlay_ca` | the same histograms and cuts on the backgrounds as simulated, no cleaning or overlay |
+| `configs_src_signal_nooverlay_ca` | the same histograms and cuts on the Gen3 signal points, no overlay |
+| `configs_src_signal_ca` | clusters gen-matched to an LLP, twelve Gen3 signal points |
+| `configs_skim_src_bkg_zb_ca`, `configs_skim_src_signal_ca` | no histograms: they make the cluster ntuples (`suep-skim`, [docs/ntuples.md](docs/ntuples.md)) |
+| `<set>_ntuple` | `configs_src_bkg_zb_ca`, `configs_src_signal_ca` and `configs_src_signal_nooverlay_ca` read from the version-2 cluster ntuples: the fast way to fill |
+| `<set>_ntuple_v1` | the same from the version-1 ntuples, which were deleted from EOS on 2026-12-21: these no longer run |
 
-**Never pass `--lumi` to the MDS sets**: their `xs: 1.0` is a placeholder.
+The earlier studies (`configs_mds*`, `configs_signal_matched*`, `configs_smoke`,
+...) are in `configs_archive/`; [docs/configuration.md](docs/configuration.md)
+lists them. Use them as `-c configs_archive/<set>`; they still pass
+`suep-config check --static`, but some inputs are gone (`configs_g4compare`).
+
+**Never pass `--lumi` to the `configs_mds*` sets**: their `xs: 1.0` is a placeholder.
 [docs/mds-study.md](docs/mds-study.md) describes the study and how to
 reproduce it (`bash reproduce.sh <output-root>` submits the three main runs).
 

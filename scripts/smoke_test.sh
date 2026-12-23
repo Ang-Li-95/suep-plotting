@@ -31,6 +31,7 @@ fi
 mkdir -p "$OUT"
 touch "$MARKER"
 cd "$REPO"
+SMOKE_SET=configs_archive/configs_smoke
 
 export X509_USER_PROXY="${X509_USER_PROXY:-$HOME/private/.proxy}"
 export MPLBACKEND=Agg
@@ -49,10 +50,10 @@ fi
 
 # One file out of the sample's directory, frozen into a list -- the same
 # --file-list path each Slurm array task takes.
-python - "$OUT/one.txt" <<'PY'
+python - "$OUT/one.txt" "$SMOKE_SET" <<'PY'
 import sys
 from suep_plot.inputs import load_samples, resolve_sample_files
-cfg = load_samples("configs/configs_smoke/samples.yaml")["suep_mDark2_temp1"]
+cfg = load_samples(f"{sys.argv[2]}/samples.yaml")["suep_mDark2_temp1"]
 files = resolve_sample_files(cfg)
 if not files:
     raise SystemExit("ERROR: no input files resolved")
@@ -60,9 +61,9 @@ open(sys.argv[1], "w").write(files[0] + "\n")
 print(f"input: {files[0]}")
 PY
 
-python -m suep_plot.cli run -c configs/configs_smoke -o "$OUT" -s suep_mDark2_temp1 \
+python -m suep_plot.cli run -c "$SMOKE_SET" -o "$OUT" -s suep_mDark2_temp1 \
     --file-list "$OUT/one.txt" --chunk-size 2000 --force
-python -m suep_plot.cli plot "$OUT" -o "$OUT/plots" -c configs/configs_smoke --formats png
+python -m suep_plot.cli plot "$OUT" -o "$OUT/plots" -c "$SMOKE_SET" --formats png
 
 for fig in csc/all/csc_cluster_size csc/all/csc_cluster_dr_muon; do
     if [ ! "$OUT/plots/$fig.png" -nt "$MARKER" ]; then
