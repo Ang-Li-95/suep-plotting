@@ -227,7 +227,7 @@ empty histograms. Dropping `clusters` saves ~35 % of `derive()` (measured on the
 | `jet_id` | — | `events.Jet.tightId` / `.tightLepVetoId` from the official payload |
 | `clusters` | — | `events.<sys>Cluster` (two systems outside `rpc_mode: separate`), and `clusterIdx` on the rechits |
 | `cluster_fields` | `clusters` (cached) | only with `cached_clusters: true`: recomputes every hit-based field of the stored clusters from their rechits' `clusterIdx`, with the current code (see docs/ntuples.md) |
-| `cluster_isolation` | `clusters` | `drMuon` / `drJet` on the clusters, against the `selections.yaml` prompt objects, plus `events.n_<selection>` per prompt collection |
+| `cluster_isolation` | `clusters` | `drMuon` / `drJet` on the clusters, against the `selections.yaml` prompt objects; `dphiLeadJet` / `detaLeadJet` / `drLeadJet` / `dphiMET`; `events.n_<selection>` per prompt collection |
 | `llp` | — | `events.llp`: kinematics, decay vertex, volume flags |
 | `llp_hits` | `llp` | `llp.nHits{CSC,DT,RPC,RPCBarrel,RPCEndcap,Total}` (+ `…Sel` with a rechit preselection) |
 | `llp_reco` | `clusters`, `llp_hits` | `llp.reco*`, `nRecoCluster*`, `clusterHitFrac*` (+ `clusterHitFrac<SYS>Sel`) |
@@ -367,6 +367,10 @@ clusters 4-vectors; the times are taken from the constituent rechits.
   from the cluster centroid to the closest such object, or `NO_OBJECT_DR` (999)
   in events that have none — so an isolation cut is a plain `drMuon >= x` with no
   special case.
+- **Leading jet and MET** (since 2026-12-23) — `dphiLeadJet`, `detaLeadJet`,
+  `drLeadJet`: the angles from the cluster centroid to the highest-pT jet passing
+  `jet_sel_foriso`, NaN in events without one; `dphiMET`: to `events.PuppiMET`.
+  Absolute values. Made by `cluster_isolation`.
 
 Two "layer" definitions are kept in parallel: `layer*` fields use the stored
 segmentation (physical chamber for CSC, which has no in-chamber layer branch; the

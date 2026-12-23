@@ -19,6 +19,10 @@
 # ── CSC clusters (DBSCAN, events.cscCluster) ──────────────────────────
 csc_cluster_avg_station: {expression: events.cscCluster.avgStation, bins: [30, 1, 4], label: CSC cluster $\langle$station$\rangle$}
 csc_cluster_dr_jet: {expression: events.cscCluster.drJet, bins: [60, 0, 6], label: CSC cluster $\Delta R$(closest jet), log_y: true}
+csc_cluster_dphi_lead_jet: {expression: events.cscCluster.dphiLeadJet, bins: [32, 0, 3.14159265], label: 'CSC cluster $|\Delta\phi|$(leading jet)'}
+csc_cluster_deta_lead_jet: {expression: events.cscCluster.detaLeadJet, bins: [25, 0, 5], label: 'CSC cluster $|\Delta\eta|$(leading jet)'}
+csc_cluster_dr_lead_jet: {expression: events.cscCluster.drLeadJet, bins: [30, 0, 6], label: 'CSC cluster $\Delta R$(leading jet)'}
+csc_cluster_dphi_puppi_met: {expression: events.cscCluster.dphiMET, bins: [32, 0, 3.14159265], label: 'CSC cluster $|\Delta\phi|$(PUPPI $p_T^{\mathrm{miss}}$)'}
 csc_cluster_dr_muon: {expression: events.cscCluster.drMuon, bins: [60, 0, 6], label: CSC cluster $\Delta R$(closest muon), log_y: true}
 csc_cluster_eta: {expression: events.cscCluster.eta, bins: [50, -3, 3], label: CSC cluster $\eta$}
 csc_cluster_eta_spread: {expression: events.cscCluster.etaSpread, bins: [40, 0, 0.4], label: CSC cluster $\eta$ spread}
@@ -100,6 +104,10 @@ csc_cluster_zlayer_hits_rms: {expression: events.cscCluster.zLayerHitsRMS, bins:
 # ── DT clusters (DBSCAN, events.dtCluster) ────────────────────────────
 dt_cluster_avg_station: {expression: events.dtCluster.avgStation, bins: [30, 1, 4], label: DT cluster $\langle$station$\rangle$}
 dt_cluster_dr_jet: {expression: events.dtCluster.drJet, bins: [60, 0, 6], label: DT cluster $\Delta R$(closest jet), log_y: true}
+dt_cluster_dphi_lead_jet: {expression: events.dtCluster.dphiLeadJet, bins: [32, 0, 3.14159265], label: 'DT cluster $|\Delta\phi|$(leading jet)'}
+dt_cluster_deta_lead_jet: {expression: events.dtCluster.detaLeadJet, bins: [25, 0, 5], label: 'DT cluster $|\Delta\eta|$(leading jet)'}
+dt_cluster_dr_lead_jet: {expression: events.dtCluster.drLeadJet, bins: [30, 0, 6], label: 'DT cluster $\Delta R$(leading jet)'}
+dt_cluster_dphi_puppi_met: {expression: events.dtCluster.dphiMET, bins: [32, 0, 3.14159265], label: 'DT cluster $|\Delta\phi|$(PUPPI $p_T^{\mathrm{miss}}$)'}
 dt_cluster_dr_muon: {expression: events.dtCluster.drMuon, bins: [60, 0, 6], label: DT cluster $\Delta R$(closest muon), log_y: true}
 dt_cluster_eta: {expression: events.dtCluster.eta, bins: [50, -3, 3], label: DT cluster $\eta$}
 dt_cluster_eta_spread: {expression: events.dtCluster.etaSpread, bins: [40, 0, 0.4], label: DT cluster $\eta$ spread}
@@ -215,7 +223,7 @@ evt_max_hlt_dt_cluster_size: {expression: 'ak.fill_none(ak.max(events.dtMDSHLTCl
 evt_second_csc_cluster_size: {expression: 'ak.fill_none(ak.pad_none(ak.sort(events.cscCluster.size, axis=1, ascending=False), 2, axis=1)[:, 1], 0)', bins: [120, 0, 1200], label: '2nd-largest CSC cluster $N_{\mathrm{hits}}$', log_y: true}
 
 # ── Cluster pairs, per event ──────────────────────────────────────────
-# The largest and smallest |dphi| and |deta| over all pairs of an event's
+# The largest and smallest |dphi|, |deta| and dR over all pairs of an event's
 # selected clusters: CSC pairs, DT pairs, and (cscdt_*) every pair of the two
 # collections pooled, i.e. CSC-CSC, DT-DT and CSC-DT.  max and min are taken
 # independently, so they may come from different pairs; with exactly two
@@ -240,14 +248,48 @@ _repeat:
     csc_cluster_min_dphi_<CAT>: {expression: 'ak.min(abs((np.subtract(*ak.unzip(ak.combinations(events.cscCluster.phi[events.csc_cluster_<CAT>], 2, axis=1))) + np.pi) % (2 * np.pi) - np.pi), axis=1)', bins: [32, 0, 3.14159265], label: 'min $|\Delta\phi|$, CSC clusters, <CATLABEL>'}
     csc_cluster_max_deta_<CAT>: {expression: 'ak.max(abs(np.subtract(*ak.unzip(ak.combinations(events.cscCluster.eta[events.csc_cluster_<CAT>], 2, axis=1)))), axis=1)', bins: [25, 0, 5], label: 'max $|\Delta\eta|$, CSC clusters, <CATLABEL>'}
     csc_cluster_min_deta_<CAT>: {expression: 'ak.min(abs(np.subtract(*ak.unzip(ak.combinations(events.cscCluster.eta[events.csc_cluster_<CAT>], 2, axis=1)))), axis=1)', bins: [25, 0, 5], label: 'min $|\Delta\eta|$, CSC clusters, <CATLABEL>'}
+    csc_cluster_max_dr_<CAT>: {expression: 'ak.max(np.hypot((np.subtract(*ak.unzip(ak.combinations(events.cscCluster.phi[events.csc_cluster_<CAT>], 2, axis=1))) + np.pi) % (2 * np.pi) - np.pi, np.subtract(*ak.unzip(ak.combinations(events.cscCluster.eta[events.csc_cluster_<CAT>], 2, axis=1)))), axis=1)', bins: [30, 0, 6], label: 'max $\Delta R$, CSC clusters, <CATLABEL>'}
+    csc_cluster_min_dr_<CAT>: {expression: 'ak.min(np.hypot((np.subtract(*ak.unzip(ak.combinations(events.cscCluster.phi[events.csc_cluster_<CAT>], 2, axis=1))) + np.pi) % (2 * np.pi) - np.pi, np.subtract(*ak.unzip(ak.combinations(events.cscCluster.eta[events.csc_cluster_<CAT>], 2, axis=1)))), axis=1)', bins: [30, 0, 6], label: 'min $\Delta R$, CSC clusters, <CATLABEL>'}
     dt_cluster_max_dphi_<CAT>: {expression: 'ak.max(abs((np.subtract(*ak.unzip(ak.combinations(events.dtCluster.phi[events.dt_cluster_<CAT>], 2, axis=1))) + np.pi) % (2 * np.pi) - np.pi), axis=1)', bins: [32, 0, 3.14159265], label: 'max $|\Delta\phi|$, DT clusters, <CATLABEL>'}
     dt_cluster_min_dphi_<CAT>: {expression: 'ak.min(abs((np.subtract(*ak.unzip(ak.combinations(events.dtCluster.phi[events.dt_cluster_<CAT>], 2, axis=1))) + np.pi) % (2 * np.pi) - np.pi), axis=1)', bins: [32, 0, 3.14159265], label: 'min $|\Delta\phi|$, DT clusters, <CATLABEL>'}
     dt_cluster_max_deta_<CAT>: {expression: 'ak.max(abs(np.subtract(*ak.unzip(ak.combinations(events.dtCluster.eta[events.dt_cluster_<CAT>], 2, axis=1)))), axis=1)', bins: [25, 0, 5], label: 'max $|\Delta\eta|$, DT clusters, <CATLABEL>'}
     dt_cluster_min_deta_<CAT>: {expression: 'ak.min(abs(np.subtract(*ak.unzip(ak.combinations(events.dtCluster.eta[events.dt_cluster_<CAT>], 2, axis=1)))), axis=1)', bins: [25, 0, 5], label: 'min $|\Delta\eta|$, DT clusters, <CATLABEL>'}
+    dt_cluster_max_dr_<CAT>: {expression: 'ak.max(np.hypot((np.subtract(*ak.unzip(ak.combinations(events.dtCluster.phi[events.dt_cluster_<CAT>], 2, axis=1))) + np.pi) % (2 * np.pi) - np.pi, np.subtract(*ak.unzip(ak.combinations(events.dtCluster.eta[events.dt_cluster_<CAT>], 2, axis=1)))), axis=1)', bins: [30, 0, 6], label: 'max $\Delta R$, DT clusters, <CATLABEL>'}
+    dt_cluster_min_dr_<CAT>: {expression: 'ak.min(np.hypot((np.subtract(*ak.unzip(ak.combinations(events.dtCluster.phi[events.dt_cluster_<CAT>], 2, axis=1))) + np.pi) % (2 * np.pi) - np.pi, np.subtract(*ak.unzip(ak.combinations(events.dtCluster.eta[events.dt_cluster_<CAT>], 2, axis=1)))), axis=1)', bins: [30, 0, 6], label: 'min $\Delta R$, DT clusters, <CATLABEL>'}
     cscdt_cluster_max_dphi_<CAT>: {expression: 'ak.max(abs((np.subtract(*ak.unzip(ak.combinations(ak.concatenate([events.cscCluster.phi[events.csc_cluster_<CAT>], events.dtCluster.phi[events.dt_cluster_<CAT>]], axis=1), 2, axis=1))) + np.pi) % (2 * np.pi) - np.pi), axis=1)', bins: [32, 0, 3.14159265], label: 'max $|\Delta\phi|$, CSC+DT clusters, <CATLABEL>'}
     cscdt_cluster_min_dphi_<CAT>: {expression: 'ak.min(abs((np.subtract(*ak.unzip(ak.combinations(ak.concatenate([events.cscCluster.phi[events.csc_cluster_<CAT>], events.dtCluster.phi[events.dt_cluster_<CAT>]], axis=1), 2, axis=1))) + np.pi) % (2 * np.pi) - np.pi), axis=1)', bins: [32, 0, 3.14159265], label: 'min $|\Delta\phi|$, CSC+DT clusters, <CATLABEL>'}
     cscdt_cluster_max_deta_<CAT>: {expression: 'ak.max(abs(np.subtract(*ak.unzip(ak.combinations(ak.concatenate([events.cscCluster.eta[events.csc_cluster_<CAT>], events.dtCluster.eta[events.dt_cluster_<CAT>]], axis=1), 2, axis=1)))), axis=1)', bins: [25, 0, 5], label: 'max $|\Delta\eta|$, CSC+DT clusters, <CATLABEL>'}
     cscdt_cluster_min_deta_<CAT>: {expression: 'ak.min(abs(np.subtract(*ak.unzip(ak.combinations(ak.concatenate([events.cscCluster.eta[events.csc_cluster_<CAT>], events.dtCluster.eta[events.dt_cluster_<CAT>]], axis=1), 2, axis=1)))), axis=1)', bins: [25, 0, 5], label: 'min $|\Delta\eta|$, CSC+DT clusters, <CATLABEL>'}
+    cscdt_cluster_max_dr_<CAT>: {expression: 'ak.max(np.hypot((np.subtract(*ak.unzip(ak.combinations(ak.concatenate([events.cscCluster.phi[events.csc_cluster_<CAT>], events.dtCluster.phi[events.dt_cluster_<CAT>]], axis=1), 2, axis=1))) + np.pi) % (2 * np.pi) - np.pi, np.subtract(*ak.unzip(ak.combinations(ak.concatenate([events.cscCluster.eta[events.csc_cluster_<CAT>], events.dtCluster.eta[events.dt_cluster_<CAT>]], axis=1), 2, axis=1)))), axis=1)', bins: [30, 0, 6], label: 'max $\Delta R$, CSC+DT clusters, <CATLABEL>'}
+    cscdt_cluster_min_dr_<CAT>: {expression: 'ak.min(np.hypot((np.subtract(*ak.unzip(ak.combinations(ak.concatenate([events.cscCluster.phi[events.csc_cluster_<CAT>], events.dtCluster.phi[events.dt_cluster_<CAT>]], axis=1), 2, axis=1))) + np.pi) % (2 * np.pi) - np.pi, np.subtract(*ak.unzip(ak.combinations(ak.concatenate([events.cscCluster.eta[events.csc_cluster_<CAT>], events.dtCluster.eta[events.dt_cluster_<CAT>]], axis=1), 2, axis=1)))), axis=1)', bins: [30, 0, 6], label: 'min $\Delta R$, CSC+DT clusters, <CATLABEL>'}
+    # The same clusters against the event's leading jet (highest pT of the
+    # jet_sel_foriso jets) and the PUPPI MET: the largest and smallest value
+    # over the clusters, equal for a single one.  An event without a selected
+    # cluster, or for the jet without a selected jet, is not filled.
+    csc_cluster_max_dphi_lead_jet_<CAT>: {expression: 'ak.max(events.cscCluster.dphiLeadJet[events.csc_cluster_<CAT>], axis=1)', bins: [32, 0, 3.14159265], label: 'max $|\Delta\phi|$(CSC, leading jet), <CATLABEL>'}
+    csc_cluster_min_dphi_lead_jet_<CAT>: {expression: 'ak.min(events.cscCluster.dphiLeadJet[events.csc_cluster_<CAT>], axis=1)', bins: [32, 0, 3.14159265], label: 'min $|\Delta\phi|$(CSC, leading jet), <CATLABEL>'}
+    csc_cluster_max_deta_lead_jet_<CAT>: {expression: 'ak.max(events.cscCluster.detaLeadJet[events.csc_cluster_<CAT>], axis=1)', bins: [25, 0, 5], label: 'max $|\Delta\eta|$(CSC, leading jet), <CATLABEL>'}
+    csc_cluster_min_deta_lead_jet_<CAT>: {expression: 'ak.min(events.cscCluster.detaLeadJet[events.csc_cluster_<CAT>], axis=1)', bins: [25, 0, 5], label: 'min $|\Delta\eta|$(CSC, leading jet), <CATLABEL>'}
+    csc_cluster_max_dr_lead_jet_<CAT>: {expression: 'ak.max(events.cscCluster.drLeadJet[events.csc_cluster_<CAT>], axis=1)', bins: [30, 0, 6], label: 'max $\Delta R$(CSC, leading jet), <CATLABEL>'}
+    csc_cluster_min_dr_lead_jet_<CAT>: {expression: 'ak.min(events.cscCluster.drLeadJet[events.csc_cluster_<CAT>], axis=1)', bins: [30, 0, 6], label: 'min $\Delta R$(CSC, leading jet), <CATLABEL>'}
+    csc_cluster_max_dphi_puppi_met_<CAT>: {expression: 'ak.max(events.cscCluster.dphiMET[events.csc_cluster_<CAT>], axis=1)', bins: [32, 0, 3.14159265], label: 'max $|\Delta\phi|$(CSC, PUPPI MET), <CATLABEL>'}
+    csc_cluster_min_dphi_puppi_met_<CAT>: {expression: 'ak.min(events.cscCluster.dphiMET[events.csc_cluster_<CAT>], axis=1)', bins: [32, 0, 3.14159265], label: 'min $|\Delta\phi|$(CSC, PUPPI MET), <CATLABEL>'}
+    dt_cluster_max_dphi_lead_jet_<CAT>: {expression: 'ak.max(events.dtCluster.dphiLeadJet[events.dt_cluster_<CAT>], axis=1)', bins: [32, 0, 3.14159265], label: 'max $|\Delta\phi|$(DT, leading jet), <CATLABEL>'}
+    dt_cluster_min_dphi_lead_jet_<CAT>: {expression: 'ak.min(events.dtCluster.dphiLeadJet[events.dt_cluster_<CAT>], axis=1)', bins: [32, 0, 3.14159265], label: 'min $|\Delta\phi|$(DT, leading jet), <CATLABEL>'}
+    dt_cluster_max_deta_lead_jet_<CAT>: {expression: 'ak.max(events.dtCluster.detaLeadJet[events.dt_cluster_<CAT>], axis=1)', bins: [25, 0, 5], label: 'max $|\Delta\eta|$(DT, leading jet), <CATLABEL>'}
+    dt_cluster_min_deta_lead_jet_<CAT>: {expression: 'ak.min(events.dtCluster.detaLeadJet[events.dt_cluster_<CAT>], axis=1)', bins: [25, 0, 5], label: 'min $|\Delta\eta|$(DT, leading jet), <CATLABEL>'}
+    dt_cluster_max_dr_lead_jet_<CAT>: {expression: 'ak.max(events.dtCluster.drLeadJet[events.dt_cluster_<CAT>], axis=1)', bins: [30, 0, 6], label: 'max $\Delta R$(DT, leading jet), <CATLABEL>'}
+    dt_cluster_min_dr_lead_jet_<CAT>: {expression: 'ak.min(events.dtCluster.drLeadJet[events.dt_cluster_<CAT>], axis=1)', bins: [30, 0, 6], label: 'min $\Delta R$(DT, leading jet), <CATLABEL>'}
+    dt_cluster_max_dphi_puppi_met_<CAT>: {expression: 'ak.max(events.dtCluster.dphiMET[events.dt_cluster_<CAT>], axis=1)', bins: [32, 0, 3.14159265], label: 'max $|\Delta\phi|$(DT, PUPPI MET), <CATLABEL>'}
+    dt_cluster_min_dphi_puppi_met_<CAT>: {expression: 'ak.min(events.dtCluster.dphiMET[events.dt_cluster_<CAT>], axis=1)', bins: [32, 0, 3.14159265], label: 'min $|\Delta\phi|$(DT, PUPPI MET), <CATLABEL>'}
+    cscdt_cluster_max_dphi_lead_jet_<CAT>: {expression: 'ak.max(ak.concatenate([events.cscCluster.dphiLeadJet[events.csc_cluster_<CAT>], events.dtCluster.dphiLeadJet[events.dt_cluster_<CAT>]], axis=1), axis=1)', bins: [32, 0, 3.14159265], label: 'max $|\Delta\phi|$(CSC+DT, leading jet), <CATLABEL>'}
+    cscdt_cluster_min_dphi_lead_jet_<CAT>: {expression: 'ak.min(ak.concatenate([events.cscCluster.dphiLeadJet[events.csc_cluster_<CAT>], events.dtCluster.dphiLeadJet[events.dt_cluster_<CAT>]], axis=1), axis=1)', bins: [32, 0, 3.14159265], label: 'min $|\Delta\phi|$(CSC+DT, leading jet), <CATLABEL>'}
+    cscdt_cluster_max_deta_lead_jet_<CAT>: {expression: 'ak.max(ak.concatenate([events.cscCluster.detaLeadJet[events.csc_cluster_<CAT>], events.dtCluster.detaLeadJet[events.dt_cluster_<CAT>]], axis=1), axis=1)', bins: [25, 0, 5], label: 'max $|\Delta\eta|$(CSC+DT, leading jet), <CATLABEL>'}
+    cscdt_cluster_min_deta_lead_jet_<CAT>: {expression: 'ak.min(ak.concatenate([events.cscCluster.detaLeadJet[events.csc_cluster_<CAT>], events.dtCluster.detaLeadJet[events.dt_cluster_<CAT>]], axis=1), axis=1)', bins: [25, 0, 5], label: 'min $|\Delta\eta|$(CSC+DT, leading jet), <CATLABEL>'}
+    cscdt_cluster_max_dr_lead_jet_<CAT>: {expression: 'ak.max(ak.concatenate([events.cscCluster.drLeadJet[events.csc_cluster_<CAT>], events.dtCluster.drLeadJet[events.dt_cluster_<CAT>]], axis=1), axis=1)', bins: [30, 0, 6], label: 'max $\Delta R$(CSC+DT, leading jet), <CATLABEL>'}
+    cscdt_cluster_min_dr_lead_jet_<CAT>: {expression: 'ak.min(ak.concatenate([events.cscCluster.drLeadJet[events.csc_cluster_<CAT>], events.dtCluster.drLeadJet[events.dt_cluster_<CAT>]], axis=1), axis=1)', bins: [30, 0, 6], label: 'min $\Delta R$(CSC+DT, leading jet), <CATLABEL>'}
+    cscdt_cluster_max_dphi_puppi_met_<CAT>: {expression: 'ak.max(ak.concatenate([events.cscCluster.dphiMET[events.csc_cluster_<CAT>], events.dtCluster.dphiMET[events.dt_cluster_<CAT>]], axis=1), axis=1)', bins: [32, 0, 3.14159265], label: 'max $|\Delta\phi|$(CSC+DT, PUPPI MET), <CATLABEL>'}
+    cscdt_cluster_min_dphi_puppi_met_<CAT>: {expression: 'ak.min(ak.concatenate([events.cscCluster.dphiMET[events.csc_cluster_<CAT>], events.dtCluster.dphiMET[events.dt_cluster_<CAT>]], axis=1), axis=1)', bins: [32, 0, 3.14159265], label: 'min $|\Delta\phi|$(CSC+DT, PUPPI MET), <CATLABEL>'}
 
 # ── Prompt objects and event-level quantities ─────────────────────────
 ht: {expression: 'ak.sum(events.Jet.pt[events.jet_sel_foriso], axis=1)', bins: [50, 0, 1000], label: '$H_T$ [GeV]', log_y: true}

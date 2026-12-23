@@ -150,6 +150,38 @@ def _cluster_isolation(clusters, objects):
     return clusters
 
 
+def _leading(objects):
+    """The highest-pT object of each event, None where there is none.
+
+    By pT rather than by position: the JEC can change the stored order.
+    """
+    return ak.firsts(objects[ak.argmax(objects.pt, axis=1, keepdims=True)])
+
+
+def _jet_met_angles(clusters, jets, met):
+    """Attach the angles between *clusters* and the leading jet and the MET.
+
+    ``dphiLeadJet``, ``detaLeadJet`` and ``drLeadJet`` are to the highest-pT
+    one of *jets*, ``dphiMET`` is to *met*.  All are absolute values.  Without
+    a jet in the event the first three are NaN, which no histogram fills and
+    no cut passes.  *jets* or *met* is None if its collection is absent from
+    the file; its fields are then left out, as in :func:`_cluster_isolation`.
+    """
+    def abs_dphi(phi):
+        return abs((clusters.phi - phi + np.pi) % (2 * np.pi) - np.pi)
+
+    if jets is not None:
+        lead = _leading(jets)
+        dphi = abs_dphi(ak.fill_none(lead.phi, np.nan))
+        deta = abs(clusters.eta - ak.fill_none(lead.eta, np.nan))
+        clusters = ak.with_field(clusters, dphi, "dphiLeadJet")
+        clusters = ak.with_field(clusters, deta, "detaLeadJet")
+        clusters = ak.with_field(clusters, np.sqrt(deta ** 2 + dphi ** 2), "drLeadJet")
+    if met is not None:
+        clusters = ak.with_field(clusters, abs_dphi(met.phi), "dphiMET")
+    return clusters
+
+
 @functools.lru_cache(maxsize=None)
 def _jet_id_evaluator(era, algo, level):
     """The official jsonpog jet-ID evaluator (cached; opening the gz is slow)."""

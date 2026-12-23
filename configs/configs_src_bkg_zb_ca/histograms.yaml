@@ -54,68 +54,219 @@ regions:
         - dt_cluster_n_on_muon_sel
         - csc_cluster_n_in_jet_sel
         - csc_cluster_n_on_muon_sel
-        # |dphi| and |deta| between the clusters of each cleaned category:
+        # |dphi|, |deta| and dR between the clusters of each cleaned category:
         # CSC pairs, DT pairs, and CSC and DT pooled (top-level variables.yaml).
         - csc_cluster_max_dphi_iso_sel
         - csc_cluster_min_dphi_iso_sel
         - csc_cluster_max_deta_iso_sel
         - csc_cluster_min_deta_iso_sel
+        - csc_cluster_max_dr_iso_sel
+        - csc_cluster_min_dr_iso_sel
         - dt_cluster_max_dphi_iso_sel
         - dt_cluster_min_dphi_iso_sel
         - dt_cluster_max_deta_iso_sel
         - dt_cluster_min_deta_iso_sel
+        - dt_cluster_max_dr_iso_sel
+        - dt_cluster_min_dr_iso_sel
         - cscdt_cluster_max_dphi_iso_sel
         - cscdt_cluster_min_dphi_iso_sel
         - cscdt_cluster_max_deta_iso_sel
         - cscdt_cluster_min_deta_iso_sel
+        - cscdt_cluster_max_dr_iso_sel
+        - cscdt_cluster_min_dr_iso_sel
         - csc_cluster_max_dphi_iso_sel_small
         - csc_cluster_min_dphi_iso_sel_small
         - csc_cluster_max_deta_iso_sel_small
         - csc_cluster_min_deta_iso_sel_small
+        - csc_cluster_max_dr_iso_sel_small
+        - csc_cluster_min_dr_iso_sel_small
         - dt_cluster_max_dphi_iso_sel_small
         - dt_cluster_min_dphi_iso_sel_small
         - dt_cluster_max_deta_iso_sel_small
         - dt_cluster_min_deta_iso_sel_small
+        - dt_cluster_max_dr_iso_sel_small
+        - dt_cluster_min_dr_iso_sel_small
         - cscdt_cluster_max_dphi_iso_sel_small
         - cscdt_cluster_min_dphi_iso_sel_small
         - cscdt_cluster_max_deta_iso_sel_small
         - cscdt_cluster_min_deta_iso_sel_small
+        - cscdt_cluster_max_dr_iso_sel_small
+        - cscdt_cluster_min_dr_iso_sel_small
         - csc_cluster_max_dphi_iso_sel_medium
         - csc_cluster_min_dphi_iso_sel_medium
         - csc_cluster_max_deta_iso_sel_medium
         - csc_cluster_min_deta_iso_sel_medium
+        - csc_cluster_max_dr_iso_sel_medium
+        - csc_cluster_min_dr_iso_sel_medium
         - dt_cluster_max_dphi_iso_sel_medium
         - dt_cluster_min_dphi_iso_sel_medium
         - dt_cluster_max_deta_iso_sel_medium
         - dt_cluster_min_deta_iso_sel_medium
+        - dt_cluster_max_dr_iso_sel_medium
+        - dt_cluster_min_dr_iso_sel_medium
         - cscdt_cluster_max_dphi_iso_sel_medium
         - cscdt_cluster_min_dphi_iso_sel_medium
         - cscdt_cluster_max_deta_iso_sel_medium
         - cscdt_cluster_min_deta_iso_sel_medium
+        - cscdt_cluster_max_dr_iso_sel_medium
+        - cscdt_cluster_min_dr_iso_sel_medium
         - csc_cluster_max_dphi_iso_sel_large
         - csc_cluster_min_dphi_iso_sel_large
         - csc_cluster_max_deta_iso_sel_large
         - csc_cluster_min_deta_iso_sel_large
+        - csc_cluster_max_dr_iso_sel_large
+        - csc_cluster_min_dr_iso_sel_large
         - dt_cluster_max_dphi_iso_sel_large
         - dt_cluster_min_dphi_iso_sel_large
         - dt_cluster_max_deta_iso_sel_large
         - dt_cluster_min_deta_iso_sel_large
+        - dt_cluster_max_dr_iso_sel_large
+        - dt_cluster_min_dr_iso_sel_large
         - cscdt_cluster_max_dphi_iso_sel_large
         - cscdt_cluster_min_dphi_iso_sel_large
         - cscdt_cluster_max_deta_iso_sel_large
         - cscdt_cluster_min_deta_iso_sel_large
+        - cscdt_cluster_max_dr_iso_sel_large
+        - cscdt_cluster_min_dr_iso_sel_large
         - csc_cluster_max_dphi_iso_sel_Xlarge
         - csc_cluster_min_dphi_iso_sel_Xlarge
         - csc_cluster_max_deta_iso_sel_Xlarge
         - csc_cluster_min_deta_iso_sel_Xlarge
+        - csc_cluster_max_dr_iso_sel_Xlarge
+        - csc_cluster_min_dr_iso_sel_Xlarge
         - dt_cluster_max_dphi_iso_sel_Xlarge
         - dt_cluster_min_dphi_iso_sel_Xlarge
         - dt_cluster_max_deta_iso_sel_Xlarge
         - dt_cluster_min_deta_iso_sel_Xlarge
+        - dt_cluster_max_dr_iso_sel_Xlarge
+        - dt_cluster_min_dr_iso_sel_Xlarge
         - cscdt_cluster_max_dphi_iso_sel_Xlarge
         - cscdt_cluster_min_dphi_iso_sel_Xlarge
         - cscdt_cluster_max_deta_iso_sel_Xlarge
         - cscdt_cluster_min_deta_iso_sel_Xlarge
+        - cscdt_cluster_max_dr_iso_sel_Xlarge
+        - cscdt_cluster_min_dr_iso_sel_Xlarge
+        # The same clusters against the leading jet and the PUPPI MET.
+        - csc_cluster_max_dphi_lead_jet_iso_sel
+        - csc_cluster_min_dphi_lead_jet_iso_sel
+        - csc_cluster_max_deta_lead_jet_iso_sel
+        - csc_cluster_min_deta_lead_jet_iso_sel
+        - csc_cluster_max_dr_lead_jet_iso_sel
+        - csc_cluster_min_dr_lead_jet_iso_sel
+        - csc_cluster_max_dphi_puppi_met_iso_sel
+        - csc_cluster_min_dphi_puppi_met_iso_sel
+        - dt_cluster_max_dphi_lead_jet_iso_sel
+        - dt_cluster_min_dphi_lead_jet_iso_sel
+        - dt_cluster_max_deta_lead_jet_iso_sel
+        - dt_cluster_min_deta_lead_jet_iso_sel
+        - dt_cluster_max_dr_lead_jet_iso_sel
+        - dt_cluster_min_dr_lead_jet_iso_sel
+        - dt_cluster_max_dphi_puppi_met_iso_sel
+        - dt_cluster_min_dphi_puppi_met_iso_sel
+        - cscdt_cluster_max_dphi_lead_jet_iso_sel
+        - cscdt_cluster_min_dphi_lead_jet_iso_sel
+        - cscdt_cluster_max_deta_lead_jet_iso_sel
+        - cscdt_cluster_min_deta_lead_jet_iso_sel
+        - cscdt_cluster_max_dr_lead_jet_iso_sel
+        - cscdt_cluster_min_dr_lead_jet_iso_sel
+        - cscdt_cluster_max_dphi_puppi_met_iso_sel
+        - cscdt_cluster_min_dphi_puppi_met_iso_sel
+        - csc_cluster_max_dphi_lead_jet_iso_sel_small
+        - csc_cluster_min_dphi_lead_jet_iso_sel_small
+        - csc_cluster_max_deta_lead_jet_iso_sel_small
+        - csc_cluster_min_deta_lead_jet_iso_sel_small
+        - csc_cluster_max_dr_lead_jet_iso_sel_small
+        - csc_cluster_min_dr_lead_jet_iso_sel_small
+        - csc_cluster_max_dphi_puppi_met_iso_sel_small
+        - csc_cluster_min_dphi_puppi_met_iso_sel_small
+        - dt_cluster_max_dphi_lead_jet_iso_sel_small
+        - dt_cluster_min_dphi_lead_jet_iso_sel_small
+        - dt_cluster_max_deta_lead_jet_iso_sel_small
+        - dt_cluster_min_deta_lead_jet_iso_sel_small
+        - dt_cluster_max_dr_lead_jet_iso_sel_small
+        - dt_cluster_min_dr_lead_jet_iso_sel_small
+        - dt_cluster_max_dphi_puppi_met_iso_sel_small
+        - dt_cluster_min_dphi_puppi_met_iso_sel_small
+        - cscdt_cluster_max_dphi_lead_jet_iso_sel_small
+        - cscdt_cluster_min_dphi_lead_jet_iso_sel_small
+        - cscdt_cluster_max_deta_lead_jet_iso_sel_small
+        - cscdt_cluster_min_deta_lead_jet_iso_sel_small
+        - cscdt_cluster_max_dr_lead_jet_iso_sel_small
+        - cscdt_cluster_min_dr_lead_jet_iso_sel_small
+        - cscdt_cluster_max_dphi_puppi_met_iso_sel_small
+        - cscdt_cluster_min_dphi_puppi_met_iso_sel_small
+        - csc_cluster_max_dphi_lead_jet_iso_sel_medium
+        - csc_cluster_min_dphi_lead_jet_iso_sel_medium
+        - csc_cluster_max_deta_lead_jet_iso_sel_medium
+        - csc_cluster_min_deta_lead_jet_iso_sel_medium
+        - csc_cluster_max_dr_lead_jet_iso_sel_medium
+        - csc_cluster_min_dr_lead_jet_iso_sel_medium
+        - csc_cluster_max_dphi_puppi_met_iso_sel_medium
+        - csc_cluster_min_dphi_puppi_met_iso_sel_medium
+        - dt_cluster_max_dphi_lead_jet_iso_sel_medium
+        - dt_cluster_min_dphi_lead_jet_iso_sel_medium
+        - dt_cluster_max_deta_lead_jet_iso_sel_medium
+        - dt_cluster_min_deta_lead_jet_iso_sel_medium
+        - dt_cluster_max_dr_lead_jet_iso_sel_medium
+        - dt_cluster_min_dr_lead_jet_iso_sel_medium
+        - dt_cluster_max_dphi_puppi_met_iso_sel_medium
+        - dt_cluster_min_dphi_puppi_met_iso_sel_medium
+        - cscdt_cluster_max_dphi_lead_jet_iso_sel_medium
+        - cscdt_cluster_min_dphi_lead_jet_iso_sel_medium
+        - cscdt_cluster_max_deta_lead_jet_iso_sel_medium
+        - cscdt_cluster_min_deta_lead_jet_iso_sel_medium
+        - cscdt_cluster_max_dr_lead_jet_iso_sel_medium
+        - cscdt_cluster_min_dr_lead_jet_iso_sel_medium
+        - cscdt_cluster_max_dphi_puppi_met_iso_sel_medium
+        - cscdt_cluster_min_dphi_puppi_met_iso_sel_medium
+        - csc_cluster_max_dphi_lead_jet_iso_sel_large
+        - csc_cluster_min_dphi_lead_jet_iso_sel_large
+        - csc_cluster_max_deta_lead_jet_iso_sel_large
+        - csc_cluster_min_deta_lead_jet_iso_sel_large
+        - csc_cluster_max_dr_lead_jet_iso_sel_large
+        - csc_cluster_min_dr_lead_jet_iso_sel_large
+        - csc_cluster_max_dphi_puppi_met_iso_sel_large
+        - csc_cluster_min_dphi_puppi_met_iso_sel_large
+        - dt_cluster_max_dphi_lead_jet_iso_sel_large
+        - dt_cluster_min_dphi_lead_jet_iso_sel_large
+        - dt_cluster_max_deta_lead_jet_iso_sel_large
+        - dt_cluster_min_deta_lead_jet_iso_sel_large
+        - dt_cluster_max_dr_lead_jet_iso_sel_large
+        - dt_cluster_min_dr_lead_jet_iso_sel_large
+        - dt_cluster_max_dphi_puppi_met_iso_sel_large
+        - dt_cluster_min_dphi_puppi_met_iso_sel_large
+        - cscdt_cluster_max_dphi_lead_jet_iso_sel_large
+        - cscdt_cluster_min_dphi_lead_jet_iso_sel_large
+        - cscdt_cluster_max_deta_lead_jet_iso_sel_large
+        - cscdt_cluster_min_deta_lead_jet_iso_sel_large
+        - cscdt_cluster_max_dr_lead_jet_iso_sel_large
+        - cscdt_cluster_min_dr_lead_jet_iso_sel_large
+        - cscdt_cluster_max_dphi_puppi_met_iso_sel_large
+        - cscdt_cluster_min_dphi_puppi_met_iso_sel_large
+        - csc_cluster_max_dphi_lead_jet_iso_sel_Xlarge
+        - csc_cluster_min_dphi_lead_jet_iso_sel_Xlarge
+        - csc_cluster_max_deta_lead_jet_iso_sel_Xlarge
+        - csc_cluster_min_deta_lead_jet_iso_sel_Xlarge
+        - csc_cluster_max_dr_lead_jet_iso_sel_Xlarge
+        - csc_cluster_min_dr_lead_jet_iso_sel_Xlarge
+        - csc_cluster_max_dphi_puppi_met_iso_sel_Xlarge
+        - csc_cluster_min_dphi_puppi_met_iso_sel_Xlarge
+        - dt_cluster_max_dphi_lead_jet_iso_sel_Xlarge
+        - dt_cluster_min_dphi_lead_jet_iso_sel_Xlarge
+        - dt_cluster_max_deta_lead_jet_iso_sel_Xlarge
+        - dt_cluster_min_deta_lead_jet_iso_sel_Xlarge
+        - dt_cluster_max_dr_lead_jet_iso_sel_Xlarge
+        - dt_cluster_min_dr_lead_jet_iso_sel_Xlarge
+        - dt_cluster_max_dphi_puppi_met_iso_sel_Xlarge
+        - dt_cluster_min_dphi_puppi_met_iso_sel_Xlarge
+        - cscdt_cluster_max_dphi_lead_jet_iso_sel_Xlarge
+        - cscdt_cluster_min_dphi_lead_jet_iso_sel_Xlarge
+        - cscdt_cluster_max_deta_lead_jet_iso_sel_Xlarge
+        - cscdt_cluster_min_deta_lead_jet_iso_sel_Xlarge
+        - cscdt_cluster_max_dr_lead_jet_iso_sel_Xlarge
+        - cscdt_cluster_min_dr_lead_jet_iso_sel_Xlarge
+        - cscdt_cluster_max_dphi_puppi_met_iso_sel_Xlarge
+        - cscdt_cluster_min_dphi_puppi_met_iso_sel_Xlarge
         objects:
           csc_iso:
             cut: csc_cluster_iso
@@ -152,6 +303,10 @@ regions:
             - csc_cluster_z_spread
             - csc_cluster_dr_muon
             - csc_cluster_dr_jet
+            - csc_cluster_dphi_lead_jet
+            - csc_cluster_deta_lead_jet
+            - csc_cluster_dr_lead_jet
+            - csc_cluster_dphi_puppi_met
             - {name: csc_cluster_dr_muon_vs_jet, x: csc_cluster_dr_muon, y: csc_cluster_dr_jet}
             - csc_cluster_first_system
             - csc_cluster_n_rpc_hits
@@ -256,6 +411,10 @@ regions:
             - dt_cluster_z_spread
             - dt_cluster_dr_muon
             - dt_cluster_dr_jet
+            - dt_cluster_dphi_lead_jet
+            - dt_cluster_deta_lead_jet
+            - dt_cluster_dr_lead_jet
+            - dt_cluster_dphi_puppi_met
             - {name: dt_cluster_dr_muon_vs_jet, x: dt_cluster_dr_muon, y: dt_cluster_dr_jet}
             - dt_cluster_first_system
             - dt_cluster_n_rpc_hits

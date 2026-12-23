@@ -37,7 +37,8 @@ import numpy as np
 from .clustering import _cluster_merged, _cluster_system, _match_rpc
 from .helpers import (CLUSTER_HIT_SELECTIONS, ISO_SELECTIONS, NO_OBJECT_DR,
                       _cluster_isolation, _clustering_rechits, _dr_to_nearest,
-                      _jet_id, _selected_objects, cluster_hit_selection_errors)
+                      _jet_id, _jet_met_angles, _selected_objects,
+                      cluster_hit_selection_errors)
 from .llp import _build_llps, _empty_llps, _key_matches, _llp_rechit_dr
 from .params import (DEFAULT_PARAMS, DEFAULTS, LLP_PDGID, PARAM_SPEC,
                      STEP_DEPS, Settings, _cluster_params, configure)
@@ -420,6 +421,9 @@ def _step_jet_id(ctx):
 def _step_cluster_isolation(ctx):
     """dR from each cluster centroid to the nearest selected prompt object.
 
+    Also the angles to the leading selected jet and to the PUPPI MET
+    (:func:`helpers._jet_met_angles`), which need the same objects.
+
     Which muons and jets count as prompt activity is an ordinary object
     selection, so it lives in the config set's ``selections.yaml`` under the
     names in :data:`helpers.ISO_SELECTIONS` -- written the same way as every
@@ -445,8 +449,10 @@ def _step_cluster_isolation(ctx):
             ctx.events = ak.with_field(ctx.events, ak.num(objs), "n_" + name)
 
     objects = {field: selected[name] for field, name in ISO_SELECTIONS.items()}
+    met = ctx.events.PuppiMET if "PuppiMET" in ctx.events.fields else None
     for sys, clusters in ctx.clusters.items():
-        ctx.clusters[sys] = _cluster_isolation(clusters, objects)
+        clusters = _cluster_isolation(clusters, objects)
+        ctx.clusters[sys] = _jet_met_angles(clusters, objects["drJet"], met)
 
 
 def _step_llp(ctx):
