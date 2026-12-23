@@ -180,19 +180,24 @@ def build_histograms(hist_defs: dict, sample_names: list[str]) -> dict[str, hist
     return histograms
 
 
-def _fill_none_safe(arr):
-    """Make an expression result safe against missing values.
+def _flatten(arr, missing) -> tuple[np.ndarray, np.ndarray | None]:
+    """An expression's result as one flat array in event order, and its layout.
 
-    Expressions like ``ak.firsts(...)`` or ``.nearest(...)`` yield ``None``
-    entries.  ``None`` events become empty lists (jagged case) and ``None``
-    values become NaN, which the finite-value filter in the fill functions
-    drops while keeping weights aligned.
+    The layout is the number of objects in each event, or None for a result
+    with one value per event.  Expressions like ``ak.firsts(...)`` or
+    ``.nearest(...)`` yield ``None`` entries: a ``None`` event has no objects,
+    and a ``None`` value becomes *missing*.
     """
-    if not isinstance(arr, ak.Array):
-        return arr
-    if arr.ndim > 1:
-        arr = ak.fill_none(arr, [], axis=0)
-    return ak.fill_none(arr, np.nan)
+    if not is_jagged(arr):
+        if isinstance(arr, ak.Array):
+            arr = ak.fill_none(arr, missing)
+        return np.asarray(arr), None
+    arr = ak.fill_none(ak.fill_none(arr, [], axis=0), missing)
+    counts = np.asarray(ak.num(arr), dtype=np.int64)
+    flat = np.asarray(ak.flatten(arr, axis=None))
+    if len(flat) != counts.sum():
+        raise ValueError("the expression gives a list per object, not one value")
+    return flat, counts
 
 
 def object_selection_on_event_histogram(name: str, selections: list, sample: str) -> str:
@@ -227,7 +232,7 @@ def object_selection_over_other_collection(name: str, selections: list,
 
 
 def _weight_or_one(extra) -> np.ndarray:
-    """A histogram's extra per-event weight; missing or non-finite counts as 1.
+    """A histogram's extra weights; a missing or non-finite one counts as 1.
 
     The same convention as a reweight applied globally
     (:meth:`reweights.Reweighter.event_weight`), so ``weight: "@map"`` on one
@@ -248,6 +253,144 @@ def _per_object(h: Histogram, evaluate, sample: str) -> bool:
                         "both give one entry per object, or both one per event "
                         f"(sample '{sample}')")
     return jagged.pop()
+
+
+class _Chunk:
+    """A chunk during the fill: every expression and cut worked out only once.
+
+    A set has thousands of histograms, but a few hundred expressions and
+    fewer than a hundred cuts.  Masking the awkward arrays anew for every
+    histogram cost ~8 s per chunk, however few events it held; instead, each
+    expression is flattened once and a cut is one index into the flat arrays.
+
+    Expression results are kept for the lifetime of the chunk.  What passes a
+    cut is kept until the next cut only: histograms are listed cut by cut, and
+    over rechits these arrays are large.
+    """
+
+    def __init__(self, events, sel_defs: dict[str, Selection], sample: str,
+                 weight: np.ndarray, named_weights: dict):
+        self.events = events
+        self.n_events = len(events)
+        self.sel_defs = sel_defs
+        self.sample = sample
+        self.weight = weight
+        self.named_weights = named_weights
+        self.selections: dict = {}    # name -> mask, as evaluated
+        self._results: dict = {}      # expression -> result, as evaluated
+        self._flat_values: dict = {}  # expression -> (values, layout)
+        self._flat_masks: dict = {}   # selection -> (mask, layout)
+        self._layouts: dict = {}      # bytes of a layout -> the one array kept of it
+        self._cut: tuple | None = None
+        self._passing: dict = {}      # layout -> what passes the current cut
+
+    def _eval_expr(self, expr: str):
+        if expr not in self._results:
+            if expr.startswith("@"):
+                if expr[1:] not in self.named_weights:
+                    raise KeyError(f"unknown reweight map or correction '{expr}'")
+                self._results[expr] = self.named_weights[expr[1:]](self.events)
+            else:
+                self._results[expr] = compile_expr(expr)(self.events)
+        return self._results[expr]
+
+    def evaluate(self, kind: str, name: str, key: str, expr: str):
+        """*expr* on the events; a failure names the *kind* and *name* using it."""
+        try:
+            return self._eval_expr(expr)
+        except Exception as e:  # noqa: BLE001 - re-raised with its context
+            raise FillError(f"{kind} '{name}' ({key}: {expr!r}) failed on sample "
+                            f"'{self.sample}': {type(e).__name__}: {e}") from e
+
+    def selection(self, sel_name: str):
+        """A selection's mask over the events or objects, missing values False."""
+        if sel_name not in self.selections:
+            selection = self.sel_defs[sel_name]
+            try:
+                sel = self.evaluate("selection", sel_name, "expression",
+                                    selection.expression)
+            except FillError as e:
+                if not (selection.missing is False
+                        and is_missing_branch(e.__cause__)):
+                    raise
+                sel = np.zeros(self.n_events, dtype=bool)
+            if isinstance(sel, ak.Array):
+                sel = ak.fill_none(sel, False)
+            level = selection.level
+            if level is not None and (level == "object") != is_jagged(sel):
+                kind = "object" if is_jagged(sel) else "event"
+                raise FillError(f"selection '{sel_name}' is declared 'level: {level}' "
+                                f"but its mask has one entry per {kind} (sample "
+                                f"'{self.sample}'); drop the key, it is inferred")
+            self.selections[sel_name] = sel
+        return self.selections[sel_name]
+
+    def _flatten(self, arr, missing):
+        """:func:`_flatten`, checked, with equal layouts being one array."""
+        flat, layout = _flatten(arr, missing)
+        if layout is not None:
+            layout = self._layouts.setdefault(layout.tobytes(), layout)
+        n_lists = flat.shape if layout is None else layout.shape
+        if n_lists != (self.n_events,):
+            raise ValueError(f"the expression gives an array of shape {n_lists} "
+                             f"for {self.n_events} events")
+        return flat, layout
+
+    def values(self, expr: str):
+        """An axis expression's ``(values, layout)``; a missing value is NaN."""
+        if expr not in self._flat_values:
+            self._flat_values[expr] = self._flatten(self._eval_expr(expr), np.nan)
+        return self._flat_values[expr]
+
+    def mask(self, sel_name: str):
+        """A selection's ``(mask, layout)``."""
+        if sel_name not in self._flat_masks:
+            self._flat_masks[sel_name] = self._flatten(self.selection(sel_name), False)
+        return self._flat_masks[sel_name]
+
+    def passing(self, selections: tuple, layout):
+        """The entries passing all *selections*, and the event of each.
+
+        An entry is an object of *layout*, or an event if that is None.
+        """
+        if selections != self._cut:
+            self._cut, self._passing = selections, {}
+        if id(layout) not in self._passing:
+            masks = [self.mask(s) for s in selections]
+            keep = np.ones(self.n_events, dtype=bool)
+            for mask, mask_layout in masks:
+                if mask_layout is None:
+                    keep = keep & mask
+            if layout is None:
+                entries = events = np.flatnonzero(keep)
+            else:
+                event_of = np.repeat(np.arange(self.n_events), layout)
+                keep = keep[event_of]
+                for mask, mask_layout in masks:
+                    if mask_layout is not None:
+                        keep = keep & mask
+                entries = np.flatnonzero(keep)
+                events = event_of[entries]
+            self._passing[id(layout)] = entries, events
+        return self._passing[id(layout)]
+
+    def entry_weights(self, h: Histogram, layout, entries, events) -> np.ndarray:
+        """The weight of each of the *entries*: its event's, times ``h.weight``."""
+        if not h.weight:
+            return self.weight[events]
+        extra = self.evaluate("histogram", h.name, "weight", h.weight)
+        if not is_jagged(extra):
+            return (self.weight * _weight_or_one(extra))[events]
+        if layout is None:      # per-object weights multiply into one per event
+            per_event = ak.prod(ak.fill_none(extra, 1.0), axis=1)
+            return (self.weight * _weight_or_one(per_event))[events]
+        flat, weight_layout = self._flatten(extra, 1.0)
+        if weight_layout is not layout:
+            raise ValueError(
+                f"object-level weight '{h.weight}' does not match the object "
+                "structure of this histogram's expression (both must use the "
+                "same collection)")
+        return self.weight[events] * _weight_or_one(flat)[entries]
 
 
 def fill_histograms(
@@ -285,159 +428,53 @@ def fill_histograms(
     histogram filled.  Returns the selection cache (name -> evaluated mask) so
     callers (e.g. the cutflow) can reuse the results without re-evaluating.
     """
-    n_events = len(events)
     if weight is None:
-        weight = np.ones(n_events, dtype=np.float64)
-
-    # Expression results are cached for the lifetime of the chunk, so an
-    # expression shared by several histograms/selections/weights (e.g.
-    # ``events.Jet.pt``) is evaluated once.
-    expr_cache: dict = {}
-
-    def eval_expr(expr: str):
-        if expr not in expr_cache:
-            if expr.startswith("@"):
-                if expr[1:] not in (named_weights or {}):
-                    raise KeyError(f"unknown reweight map or correction '{expr}'")
-                expr_cache[expr] = named_weights[expr[1:]](events)
-            else:
-                expr_cache[expr] = compile_expr(expr)(events)
-        return expr_cache[expr]
-
-    def evaluate(kind: str, name: str, key: str, expr: str):
-        try:
-            return eval_expr(expr)
-        except Exception as e:  # noqa: BLE001 - re-raised with its context
-            raise FillError(f"{kind} '{name}' ({key}: {expr!r}) failed on sample "
-                            f"'{sample}': {type(e).__name__}: {e}") from e
-
-    sel_cache: dict = {}
-
-    def selection(sel_name: str):
-        if sel_name not in sel_cache:
-            try:
-                sel = evaluate("selection", sel_name, "expression",
-                               sel_defs[sel_name].expression)
-            except FillError as e:
-                if not (sel_defs[sel_name].missing is False
-                        and is_missing_branch(e.__cause__)):
-                    raise
-                sel = np.zeros(n_events, dtype=bool)
-            if isinstance(sel, ak.Array):
-                sel = ak.fill_none(sel, False)
-            level = sel_defs[sel_name].level
-            if level is not None and (level == "object") != is_jagged(sel):
-                kind = "object" if is_jagged(sel) else "event"
-                raise FillError(f"selection '{sel_name}' is declared 'level: {level}' "
-                                f"but its mask has one entry per {kind} (sample "
-                                f"'{sample}'); drop the key, it is inferred")
-            sel_cache[sel_name] = sel
-        return sel_cache[sel_name]
+        weight = np.ones(len(events), dtype=np.float64)
+    chunk = _Chunk(events, sel_defs, sample, weight, named_weights or {})
 
     for name, h in hist_defs.items():
         if name not in histograms:
             continue
-
-        event_mask = np.ones(n_events, dtype=bool)
-        obj_masks, obj_sel_names = [], []
-        for sel_name in h.selections:
-            sel = selection(sel_name)
-            if is_jagged(sel):
-                obj_masks.append(sel)
-                obj_sel_names.append(sel_name)
-            else:
-                event_mask = event_mask & np.asarray(sel)
-
-        per_object = _per_object(h, evaluate, sample)
+        object_sels = [s for s in h.selections if is_jagged(chunk.selection(s))]
+        per_object = _per_object(h, chunk.evaluate, sample)
         if layout is not None:
             layout[name] = per_object
-
-        if obj_masks and not per_object:
+        if object_sels and not per_object:
             raise FillError(object_selection_on_event_histogram(
-                name, obj_sel_names, sample))
-
-        obj_mask = None
-        if obj_masks:
-            # A mask filters the objects of the collection it was made over;
-            # over another collection it would pair objects by position.
-            values = eval_expr(h.x.expression)
-            other = [s for s, m in zip(obj_sel_names, obj_masks)
-                     if not same_object_counts(m, values)]
-            if other:
-                raise FillError(object_selection_over_other_collection(
-                    name, other, sample))
-            obj_mask = obj_masks[0]
-            for m in obj_masks[1:]:
-                obj_mask = obj_mask & m
-
-        w = weight
-        obj_w = None
-        if h.weight:
-            extra_w = evaluate("histogram", name, "weight", h.weight)
-            if isinstance(extra_w, ak.Array) and extra_w.ndim > 1:
-                if per_object:
-                    obj_w = extra_w  # combined per object inside the fill
-                else:
-                    w = weight * _weight_or_one(
-                        ak.prod(ak.fill_none(extra_w, 1.0), axis=1))
-            else:
-                w = weight * _weight_or_one(extra_w)
-
+                name, object_sels, sample))
         try:
-            _fill(histograms[name], h, eval_expr, sample, event_mask, w,
-                  obj_mask, obj_w, per_object)
+            _fill(histograms[name], h, chunk, object_sels)
         except FillError:
             raise
         except Exception as e:  # noqa: BLE001 - re-raised with its context
             raise FillError(f"histogram '{name}' could not be filled on sample "
                             f"'{sample}': {type(e).__name__}: {e}") from e
 
-    return sel_cache
+    return chunk.selections
 
 
-def _flat_obj_weight(obj_w, obj_mask, mask, counts, wname: str) -> np.ndarray:
-    """Flatten a jagged per-object weight, aligned with the flattened values."""
-    if obj_mask is not None:
-        obj_w = obj_w[obj_mask]
-    ow = ak.fill_none(ak.fill_none(obj_w[mask], [], axis=0), 1.0)
-    ocounts = np.asarray(ak.num(ow))
-    if not np.array_equal(ocounts, counts):
-        raise ValueError(
-            f"object-level weight '{wname}' does not match the object structure of "
-            "this histogram's expression (both must use the same collection)")
-    flat = np.asarray(ak.flatten(ow, axis=None), dtype=np.float64)
-    return np.where(np.isfinite(flat), flat, 1.0)   # as _weight_or_one
+def _fill(target: hist.Hist, h: Histogram, chunk: _Chunk, object_sels: list) -> None:
+    """Fill one histogram (1D or 2D) from the entries passing its selections.
 
-
-def _fill(target: hist.Hist, h: Histogram, eval_expr, sample, mask, w,
-          obj_mask, obj_w, per_object: bool) -> None:
-    """Fill one histogram (1D or 2D) from the events passing *mask*.
-
-    Per object, the values of the objects passing *obj_mask* are flattened and
-    each carries its event's weight (times its own *obj_w*, if any); per event
-    there is one value per event.  Non-finite values are dropped.
+    Non-finite values are dropped, and with them their weights.
     """
-    values = [eval_expr(axis.expression) for axis in h.axes]
+    flat, layouts = zip(*[chunk.values(axis.expression) for axis in h.axes])
+    layout = layouts[0]
+    # A mask filters the objects of the collection it was made over; over
+    # another collection it would pair objects by position.
+    other = [s for s in object_sels if chunk.mask(s)[1] is not layout]
+    if other:
+        raise FillError(object_selection_over_other_collection(
+            h.name, other, chunk.sample))
+    if any(axis_layout is not layout for axis_layout in layouts):
+        raise ValueError("its x and y expressions do not have the same objects")
 
-    if per_object:
-        if obj_mask is not None:
-            values = [v[obj_mask] for v in values]
-        selected = [_fill_none_safe(v[mask]) for v in values]
-        flat = [np.asarray(ak.flatten(v, axis=None)) for v in selected]
-        counts = np.asarray(ak.num(selected[0]))
-        flat_w = np.repeat(w[mask], counts)
-        if obj_w is not None:
-            flat_w = flat_w * _flat_obj_weight(obj_w, obj_mask, mask, counts,
-                                               h.weight or "")
-    else:
-        flat = [np.asarray(_fill_none_safe(v[mask])) for v in values]
-        flat_w = w[mask]
+    entries, events = chunk.passing(h.selections, layout)
+    values = [np.asarray(v[entries], dtype=np.float64) for v in flat]
+    weights = chunk.entry_weights(h, layout, entries, events)
 
-    flat = [np.asarray(v, dtype=np.float64) for v in flat]
-    flat_w = np.asarray(flat_w, dtype=np.float64)
-
-    valid = np.isfinite(flat_w)
-    for v in flat:
+    valid = np.isfinite(weights)
+    for v in values:
         valid = valid & np.isfinite(v)
-    target.fill(dataset=sample, weight=flat_w[valid],
-                **{axis_name: v[valid] for axis_name, v in zip("xy", flat)})
+    target.fill(dataset=chunk.sample, weight=weights[valid],
+                **{axis_name: v[valid] for axis_name, v in zip("xy", values)})

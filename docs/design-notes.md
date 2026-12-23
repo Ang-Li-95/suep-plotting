@@ -95,6 +95,20 @@ Every selection is attached to `events` as a column of its own name.
   different collections have no event-level reading at all. "Has a passing
   object" is its own selection: `ak.any(events.<sel>, axis=1)`.
 
+## Filling (`fill.py`)
+
+- **Every expression and cut once per chunk** (since 2026-12-22). `_Chunk`
+  flattens each expression's result into one array and turns each cut into one
+  index into those arrays; a histogram only looks both up. Before, every
+  histogram masked the awkward arrays anew. That cost ~8 s per chunk however
+  few events it held (2244 histograms, but 75 cuts and 181 expressions), and
+  most of the time of a background `_ntuple` run, whose ~149k small files are
+  a chunk each. It is now ~0.3 s, with bit-identical pickles.
+- **What passes a cut is kept only until the next cut.** Histograms are listed
+  cut by cut, and these arrays are large over rechits.
+- **An expression must give one value per event or per object.** A per-event
+  result longer than the chunk used to be cut off silently; it is now an error.
+
 ## Running and outputs
 
 - **Pickles are written atomically** (temporary file, then rename). A task
